@@ -137,6 +137,32 @@
         }
         .ui-btn.icon-only { padding: 6px 9px; font-size: 15px; }
 
+        /* 朗讀按鈕（獨立湖水青綠高辨識色，與其他按鈕明顯區隔） */
+        .ui-btn.tts-launch-btn {
+            background: #287D72;
+            color: #FFFFFF;
+            border-color: #1F635A;
+            box-shadow: 0 2px 6px rgba(40, 125, 114, 0.22);
+        }
+        .ui-btn.tts-launch-btn:hover {
+            background: #216960;
+            border-color: #184F48;
+        }
+        body.dark-mode .ui-btn.tts-launch-btn {
+            background: #338F82;
+            color: #FFFFFF;
+            border-color: #46AD9F;
+        }
+        .ui-btn.tts-launch-btn.speaking {
+            background: #C85250;
+            border-color: #9E3A38;
+            color: #FFFFFF;
+        }
+        body.dark-mode .ui-btn.tts-launch-btn.speaking {
+            background: #D66260;
+            border-color: #EB8583;
+        }
+
         /* 視圖容器 */
         .app-view {
             position: relative; z-index: 1;
@@ -315,6 +341,61 @@
             display: block; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
         }
         body.dark-mode #pdf-canvas { filter: invert(0.88) hue-rotate(180deg); }
+
+        /* 朗讀浮動迷你控制列（朗讀中或暫停時顯示於畫面底部，不遮擋操作） */
+        #tts-mini-bar {
+            position: absolute; z-index: 8;
+            left: 50%; bottom: 10px; transform: translateX(-50%);
+            width: min(460px, calc(100% - 20px));
+            background: var(--bg-surface);
+            border: 1.5px solid #287D72;
+            border-radius: 999px;
+            padding: 6px 10px 6px 14px;
+            box-shadow: var(--shadow);
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .tts-mini-info {
+            flex: 1; min-width: 0;
+            display: flex; align-items: center; gap: 6px;
+            font-size: 12.5px; font-weight: 700; color: var(--text-main);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .tts-gender-pill {
+            font-size: 11px; font-weight: 800;
+            background: #287D72; color: #FFFFFF;
+            padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+        }
+        .tts-mini-actions {
+            display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+        }
+        .tts-mini-actions .ui-btn {
+            padding: 4px 10px; font-size: 12px; border-radius: 999px;
+        }
+
+        /* 朗讀性別選擇大卡片 */
+        .gender-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+        }
+        .gender-card {
+            appearance: none; -webkit-appearance: none;
+            background: var(--bg-subtle);
+            border: 2px solid var(--border-color);
+            border-radius: 12px; padding: 12px 10px;
+            color: var(--text-main); cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .gender-card.active {
+            border-color: #287D72;
+            background: rgba(40, 125, 114, 0.12);
+        }
+        body.dark-mode .gender-card.active {
+            border-color: #46AD9F;
+            background: rgba(70, 173, 159, 0.18);
+        }
+        .gender-icon { font-size: 26px; line-height: 1.1; }
+        .gender-name { font-size: 14px; font-weight: 800; }
+        .gender-desc { font-size: 11px; color: var(--muted); }
 
         /* PDF 文字重排視圖（含 OCR 辨識與插圖混排） */
         #pdf-reflow-view {
@@ -755,6 +836,7 @@
                 <button class="ui-btn" id="toc-btn">選擇章節</button>
             </div>
             <div class="header-group">
+                <button class="ui-btn tts-launch-btn" id="tts-btn">🔊 朗讀</button>
                 <button class="ui-btn" id="highlights-btn">畫線註記</button>
                 <button class="ui-btn" id="bookmarks-btn">書籤</button>
                 <button class="ui-btn" id="font-btn">字體</button>
@@ -780,6 +862,19 @@
                 </div>
                 <div id="comic-viewer" class="hidden"><img id="comic-img" alt="漫畫頁面"></div>
             </div>
+
+            <!-- 朗讀懸浮迷你控制列 -->
+            <div id="tts-mini-bar" class="hidden">
+                <div class="tts-mini-info">
+                    <span class="tts-gender-pill" id="tts-mini-gender">👩 女聲</span>
+                    <span id="tts-mini-text" style="overflow:hidden;text-overflow:ellipsis;">準備朗讀...</span>
+                </div>
+                <div class="tts-mini-actions">
+                    <button class="ui-btn" id="tts-mini-toggle">⏸ 暫停</button>
+                    <button class="ui-btn" id="tts-mini-stop">⏹ 停止</button>
+                </div>
+            </div>
+
             <div id="page-fx-layer"></div>
         </main>
 
@@ -844,6 +939,61 @@
 
     <!-- ================= 遮罩與抽屜 / 彈窗 ================= -->
     <div id="backdrop" class="backdrop hidden"></div>
+
+    <!-- 語音朗讀抽屜 -->
+    <aside id="tts-drawer" class="drawer hidden">
+        <div class="drawer-header">
+            <span>🔊 語音朗讀（男女聲切換）</span>
+            <button class="ui-btn" data-close-drawer>關閉</button>
+        </div>
+        <div class="drawer-body">
+            <div class="setting-group">
+                <div class="setting-label"><span>🎙 選擇朗讀聲音版本</span></div>
+                <div class="gender-grid" id="tts-gender-grid">
+                    <button type="button" class="gender-card active" data-tts-gender="female">
+                        <span class="gender-icon">👩</span>
+                        <span class="gender-name">女生版本</span>
+                        <span class="gender-desc">溫柔清晰女聲</span>
+                    </button>
+                    <button type="button" class="gender-card" data-tts-gender="male">
+                        <span class="gender-icon">👨</span>
+                        <span class="gender-name">男生版本</span>
+                        <span class="gender-desc">沉穩磁性男聲</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <div class="setting-label"><span>▶ 朗讀播放控制</span></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button class="ui-btn primary" id="tts-play-btn" style="background:#287D72;border-color:#1F635A;">▶ 開始朗讀本頁</button>
+                    <button class="ui-btn" id="tts-stop-btn">⏹ 停止朗讀</button>
+                </div>
+                <div id="tts-status-hint" style="font-size:12px;color:var(--muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;line-height:1.45;">
+                    目前狀態：待命中，點擊「開始朗讀本頁」即可聽書。
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <div class="setting-label"><span>⏩ 朗讀語速</span><span id="tts-rate-val">1.0x</span></div>
+                <input type="range" id="tts-rate-range" min="0.7" max="1.6" step="0.1" value="1.0">
+                <label class="setting-check" style="margin-top:6px;">
+                    <input type="checkbox" id="tts-autonext-check" checked>
+                    <span>讀完本頁後自動翻到下一頁繼續朗讀</span>
+                </label>
+            </div>
+
+            <div class="setting-group">
+                <div class="setting-label"><span>🔈 系統語音引擎（選用）</span></div>
+                <select id="tts-voice-select" class="setting-select">
+                    <option value="auto">自動依男女版本配對最佳語音</option>
+                </select>
+                <div style="font-size:11.5px;color:var(--muted);line-height:1.45;">
+                    支援 EPUB、PDF（含文字重排）、TXT、DOCX、Markdown 與 HTML 格式。
+                </div>
+            </div>
+        </div>
+    </aside>
 
     <!-- 書架設定抽屜 -->
     <aside id="shelf-settings-drawer" class="drawer hidden">
@@ -1203,7 +1353,11 @@
             customBg: '',
             pdfReflow: false,
             pdfOcrLang: 'chi_tra+eng',
-            pdfReflowImages: true
+            pdfReflowImages: true,
+            ttsGender: 'female',
+            ttsRate: 1.0,
+            ttsAutoNext: true,
+            ttsVoiceURI: 'auto'
         };
 
         let settings = Object.assign({}, defaultSettings, (() => {
@@ -1303,6 +1457,13 @@
         let hlFilterColor = 'all';
         let modalOpenedAt = 0;
         let readingTimerId = null;
+
+        /* 語音朗讀執行期狀態 */
+        let ttsState = 'idle'; // 'idle' | 'speaking' | 'paused'
+        let ttsChunks = [];
+        let ttsChunkIdx = 0;
+        let ttsRunToken = 0;
+        let ttsVoicesList = [];
 
         /* =========================================================
            3. 工具函式（Toast、簡繁轉換、編碼、排版尺寸）
@@ -1452,6 +1613,8 @@
             document.getElementById('pdf-reflow-images-check').checked = settings.pdfReflowImages !== false;
             const reflowGroup = document.getElementById('pdf-reflow-group');
             if (reflowGroup) reflowGroup.classList.toggle('hidden', currentBookType !== 'pdf');
+
+            syncTtsUI();
         }
 
         /* =========================================================
@@ -2196,6 +2359,7 @@
             document.getElementById('reader-view').classList.toggle('hidden', name !== 'reader');
             document.getElementById('stats-view').classList.toggle('hidden', name !== 'stats');
             if (name === 'shelf') {
+                stopTts(true);
                 stopReadingTracker();
                 loadBookshelf();
                 renderHelperWidget(true);
@@ -2203,6 +2367,7 @@
                 document.getElementById('helper-widget').classList.add('hidden');
                 document.getElementById('helper-bubble').classList.add('hidden');
                 if (name === 'stats') {
+                    stopTts(true);
                     stopReadingTracker();
                     renderStatsView();
                 }
@@ -2235,6 +2400,7 @@
         }
 
         function cleanupCurrentReader() {
+            stopTts(true);
             if (epubRendition) { try { epubRendition.destroy(); } catch (e) {} epubRendition = null; }
             if (epubBook) { try { epubBook.destroy(); } catch (e) {} epubBook = null; }
             epubBlobCache.forEach(u => URL.revokeObjectURL(u));
@@ -2577,6 +2743,7 @@
                     card.style.paddingLeft = (10 + depth * 14) + 'px';
                     card.textContent = convertZhText((it.label || '章節').trim());
                     card.onclick = () => {
+                        stopTts(true);
                         if (epubRendition && it.href) epubRendition.display(it.href);
                         closeAllDrawers();
                     };
@@ -2588,7 +2755,7 @@
         }
 
         async function turnEpubPageSafely(dir) {
-            if (!epubRendition || epubTurning) return;
+            if (!epubRendition || epubTurning) return false;
             epubTurning = true;
             const beforeLoc = epubRendition.currentLocation();
             const beforeCfi = beforeLoc && beforeLoc.start ? beforeLoc.start.cfi : null;
@@ -2600,19 +2767,25 @@
                 else await epubRendition.prev();
             } catch (e) {}
 
-            setTimeout(async () => {
-                const afterLoc = epubRendition ? epubRendition.currentLocation() : null;
-                const afterCfi = afterLoc && afterLoc.start ? afterLoc.start.cfi : null;
-                if (beforeCfi && afterCfi === beforeCfi) {
-                    const spineLen = (epubBook && epubBook.spine && epubBook.spine.spineItems) ? epubBook.spine.spineItems.length : 0;
-                    if (dir === 'next' && beforeDisp.page >= beforeDisp.total && beforeIdx + 1 < spineLen) {
-                        await epubRendition.display(beforeIdx + 1).catch(() => {});
-                    } else if (dir === 'prev' && beforeDisp.page <= 1 && beforeIdx > 0) {
-                        await epubRendition.display(beforeIdx - 1).catch(() => {});
+            return new Promise((resolve) => {
+                setTimeout(async () => {
+                    const afterLoc = epubRendition ? epubRendition.currentLocation() : null;
+                    const afterCfi = afterLoc && afterLoc.start ? afterLoc.start.cfi : null;
+                    let turned = Boolean(afterCfi && afterCfi !== beforeCfi);
+                    if (!turned && beforeCfi) {
+                        const spineLen = (epubBook && epubBook.spine && epubBook.spine.spineItems) ? epubBook.spine.spineItems.length : 0;
+                        if (dir === 'next' && beforeDisp.page >= beforeDisp.total && beforeIdx + 1 < spineLen) {
+                            await epubRendition.display(beforeIdx + 1).catch(() => {});
+                            turned = true;
+                        } else if (dir === 'prev' && beforeDisp.page <= 1 && beforeIdx > 0) {
+                            await epubRendition.display(beforeIdx - 1).catch(() => {});
+                            turned = true;
+                        }
                     }
-                }
-                epubTurning = false;
-            }, 260);
+                    epubTurning = false;
+                    resolve(turned);
+                }, 280);
+            });
         }
 
         /* =========================================================
@@ -2693,18 +2866,15 @@
             } catch (e) {}
         }
 
-        /* 清理中文 OCR 產生的多餘字間空白（保留英文單字間距） */
         function cleanCjkSpaces(str) {
             if (!str) return '';
             let s = str.replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim();
-            // 移除中文/全形標點之間的孤立空白
             for (let i = 0; i < 3; i++) {
                 s = s.replace(/([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])\s+([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, '$1$2');
             }
             return s;
         }
 
-        /* 從 PDF 原生文字層擷取段落（含 Y 座標，方便與圖片依閱讀順序穿插） */
         function extractNativePdfParagraphs(textContent, viewport) {
             const items = (textContent && textContent.items) || [];
             const linesMap = [];
@@ -2750,7 +2920,6 @@
             return blocks;
         }
 
-        /* 從 PDF OperatorList 找出原生內嵌插圖區域（自動排除整頁掃描底圖與極小裝飾圖） */
         async function extractNativePdfImageBoxes(page, viewport) {
             const boxes = [];
             try {
@@ -2794,7 +2963,6 @@
             return boxes;
         }
 
-        /* 掃描檔專用：排除 OCR 文字區域後，自動偵測頁面中的插圖／圖表／照片並裁切 */
         function detectScannedFigureBoxes(offCanvas, textBboxes) {
             const cw = offCanvas.width, ch = offCanvas.height;
             if (cw < 80 || ch < 80) return [];
@@ -2808,14 +2976,12 @@
             ctx.drawImage(offCanvas, 0, 0, gridW, gridH);
             const imgData = ctx.getImageData(0, 0, gridW, gridH).data;
 
-            // 估計紙張底色（取四角中位亮度）
             const lumAt = (x, y) => {
                 const idx = (y * gridW + x) * 4;
                 return imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114;
             };
             const bgLum = Math.max(180, (lumAt(2, 2) + lumAt(gridW - 3, 2) + lumAt(2, gridH - 3) + lumAt(gridW - 3, gridH - 3)) / 4);
 
-            // 建立二值化非底色遮罩
             const mask = new Uint8Array(gridW * gridH);
             for (let y = 0; y < gridH; y++) {
                 for (let x = 0; x < gridW; x++) {
@@ -2827,7 +2993,6 @@
                 }
             }
 
-            // 抹除已知文字框區域（含少許安全邊界）
             for (const tb of (textBboxes || [])) {
                 const gx0 = Math.max(0, Math.floor(tb.x0 * scale) - 2);
                 const gy0 = Math.max(0, Math.floor(tb.y0 * scale) - 2);
@@ -2838,7 +3003,6 @@
                 }
             }
 
-            // 連通元件分群（4鄰域）找出獨立插圖區域
             const visited = new Uint8Array(gridW * gridH);
             const rawBoxes = [];
             const qx = new Int32Array(gridW * gridH);
@@ -2857,7 +3021,6 @@
                         count++;
                         if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
                         if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-                        // 擴張半徑 2 格以便將同一張插圖中的筆觸連成一塊
                         for (let dy = -2; dy <= 2; dy++) {
                             const ny = cy + dy;
                             if (ny < 1 || ny >= gridH - 1) continue;
@@ -2873,7 +3036,6 @@
                         }
                     }
                     const bw = maxX - minX + 1, bh = maxY - minY + 1;
-                    // 過濾雜訊與細線（例如頁眉底線）
                     if (bw >= gridW * 0.14 && bh >= gridH * 0.08 && count >= 48 && (bw * bh) < gridW * gridH * 0.85) {
                         rawBoxes.push({
                             x0: Math.max(0, Math.floor((minX - 2) / scale)),
@@ -2939,7 +3101,6 @@
             try {
                 const page = await pdfDoc.getPage(pdfPageNum);
                 const vp0 = page.getViewport({ scale: 1 });
-                // 算一個適合辨識與裁圖的高清渲染比例（寬度約 1200px）
                 const targetScale = Math.min(2.2, Math.max(1.35, 1200 / Math.max(300, vp0.width)));
                 const vp = page.getViewport({ scale: targetScale });
 
@@ -2965,7 +3126,6 @@
                     }
                 }
 
-                // 若為掃描檔（原生文字過少）或使用者要求強制 OCR
                 if (!blocks.length) {
                     modeLabel = '掃描檔 OCR 辨識重排';
                     overlay.classList.remove('hidden');
@@ -3074,7 +3234,7 @@
                     const card = document.createElement('div');
                     card.className = 'list-card';
                     card.textContent = `跳至第 ${p} 頁`;
-                    card.onclick = () => { pdfPageNum = p; renderPdfPage(); closeAllDrawers(); };
+                    card.onclick = () => { stopTts(true); pdfPageNum = p; renderPdfPage(); closeAllDrawers(); };
                     box.appendChild(card);
                 }
                 return;
@@ -3086,6 +3246,7 @@
                     card.style.paddingLeft = (10 + depth * 14) + 'px';
                     card.textContent = convertZhText((it.title || '章節').trim());
                     card.onclick = async () => {
+                        stopTts(true);
                         try {
                             let dest = it.dest;
                             if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
@@ -3208,6 +3369,7 @@
                 card.className = 'list-card';
                 card.textContent = convertZhText(item.title);
                 card.onclick = () => {
+                    stopTts(true);
                     const ratio = item.charOffset / Math.max(1, txtFullText.length);
                     txtPageIdx = Math.max(0, Math.min(txtPages.length - 1, Math.floor(ratio * txtPages.length)));
                     renderTxtPage();
@@ -3279,7 +3441,313 @@
         }
 
         /* =========================================================
-           14. 翻頁控制與特效
+           14. 語音朗讀引擎（男生 / 女生版本切換 ＋ 自動翻頁連讀）
+           ========================================================= */
+        function refreshTtsVoices() {
+            if (!('speechSynthesis' in window)) return;
+            ttsVoicesList = window.speechSynthesis.getVoices() || [];
+            const sel = document.getElementById('tts-voice-select');
+            if (!sel) return;
+            const prevVal = settings.ttsVoiceURI || 'auto';
+            sel.innerHTML = '<option value="auto">自動依男女版本配對最佳語音</option>';
+            const zhVoices = ttsVoicesList.filter(v => /zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
+            const otherVoices = ttsVoicesList.filter(v => !/zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
+            [...zhVoices, ...otherVoices].forEach(v => {
+                const opt = document.createElement('option');
+                opt.value = v.voiceURI;
+                opt.textContent = `${v.name} (${v.lang})`;
+                sel.appendChild(opt);
+            });
+            if (Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
+            else sel.value = 'auto';
+        }
+
+        function resolveTtsVoiceAndPitch(gender) {
+            const voices = ttsVoicesList.length ? ttsVoicesList : (('speechSynthesis' in window) ? window.speechSynthesis.getVoices() : []);
+            if (settings.ttsVoiceURI && settings.ttsVoiceURI !== 'auto') {
+                const manual = voices.find(v => v.voiceURI === settings.ttsVoiceURI);
+                if (manual) return { voice: manual, pitch: gender === 'male' ? 0.92 : 1.05, matchedGender: true };
+            }
+
+            const zhVoices = voices.filter(v => /zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
+            const pool = zhVoices.length ? zhVoices : voices;
+
+            const femaleRe = /female|woman|girl|xiaoxiao|xiaoyi|hsiaochen|hsiaoyu|huihui|yaoyao|tracy|hanhan|mei-jia|sin-ji|ting-ting|tingting|女|曉|慧|雅|美|婷/i;
+            const maleRe = /male|man|boy|yunxi|yunjian|yunyang|kangkang|danny|zhiwei|wanlung|男|雲|康|偉|強|志/i;
+
+            // 優先台灣／繁體中文，其次其他中文
+            const rankLang = (v) => /tw|hant/i.test(v.lang) ? 0 : (/hk|yue/i.test(v.lang) ? 1 : 2);
+            const sortedPool = [...pool].sort((a, b) => rankLang(a) - rankLang(b));
+
+            if (gender === 'female') {
+                const fVoice = sortedPool.find(v => femaleRe.test(v.name || '') || femaleRe.test(v.voiceURI || ''));
+                if (fVoice) return { voice: fVoice, pitch: 1.04, matchedGender: true };
+                const fallback = sortedPool.find(v => !maleRe.test(v.name || '')) || sortedPool[0] || null;
+                return { voice: fallback, pitch: 1.14, matchedGender: false };
+            } else {
+                const mVoice = sortedPool.find(v => maleRe.test(v.name || '') || maleRe.test(v.voiceURI || ''));
+                if (mVoice) return { voice: mVoice, pitch: 0.96, matchedGender: true };
+                const fallback = sortedPool[0] || null;
+                return { voice: fallback, pitch: 0.78, matchedGender: false };
+            }
+        }
+
+        function syncTtsUI() {
+            const gender = settings.ttsGender || 'female';
+            document.querySelectorAll('#tts-gender-grid .gender-card').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.ttsGender === gender);
+            });
+            document.getElementById('tts-rate-range').value = settings.ttsRate || 1.0;
+            document.getElementById('tts-rate-val').textContent = Number(settings.ttsRate || 1.0).toFixed(1) + 'x';
+            document.getElementById('tts-autonext-check').checked = settings.ttsAutoNext !== false;
+
+            const topBtn = document.getElementById('tts-btn');
+            const miniBar = document.getElementById('tts-mini-bar');
+            const miniGender = document.getElementById('tts-mini-gender');
+            const miniToggle = document.getElementById('tts-mini-toggle');
+            const playBtn = document.getElementById('tts-play-btn');
+            const statusHint = document.getElementById('tts-status-hint');
+
+            miniGender.textContent = gender === 'male' ? '👨 男聲' : '👩 女聲';
+
+            if (ttsState === 'speaking') {
+                topBtn.textContent = '🔊 朗讀中';
+                topBtn.classList.add('speaking');
+                miniBar.classList.remove('hidden');
+                miniToggle.textContent = '⏸ 暫停';
+                playBtn.textContent = '⏸ 暫停朗讀';
+                statusHint.textContent = `目前狀態：正在以「${gender === 'male' ? '男生版本' : '女生版本'}」朗讀中...`;
+            } else if (ttsState === 'paused') {
+                topBtn.textContent = '🔊 已暫停';
+                topBtn.classList.add('speaking');
+                miniBar.classList.remove('hidden');
+                miniToggle.textContent = '▶ 繼續';
+                playBtn.textContent = '▶ 繼續朗讀';
+                statusHint.textContent = '目前狀態：朗讀已暫停，可隨時繼續或切換男女聲。';
+            } else {
+                topBtn.textContent = '🔊 朗讀';
+                topBtn.classList.remove('speaking');
+                miniBar.classList.add('hidden');
+                playBtn.textContent = '▶ 開始朗讀本頁';
+                statusHint.textContent = `目前設定：「${gender === 'male' ? '男生版本' : '女生版本'}」，點擊上方按鈕開始朗讀本頁。`;
+            }
+        }
+
+        function splitTextToSpeechChunks(rawText) {
+            const cleaned = (rawText || '').replace(/\r/g, '\n').replace(/[ \t]+/g, ' ').trim();
+            if (!cleaned) return [];
+            const rawParts = cleaned.split(/(?<=[。！？!?；;\n])/);
+            const chunks = [];
+            let buf = '';
+            for (const part of rawParts) {
+                const s = part.replace(/\n+/g, ' ').trim();
+                if (!s) continue;
+                if ((buf + s).length > 140 && buf) {
+                    chunks.push(buf);
+                    buf = s;
+                } else {
+                    buf += (buf ? ' ' : '') + s;
+                }
+            }
+            if (buf) chunks.push(buf);
+            return chunks;
+        }
+
+        async function getCurrentPageSpeechText() {
+            if (!currentBook) return '';
+            if (currentBookType === 'cbz') return '';
+
+            if (isTextFormat(currentBookType)) {
+                return convertZhText(txtPages[txtPageIdx] || '');
+            }
+
+            if (currentBookType === 'epub' && epubRendition) {
+                try {
+                    const loc = epubRendition.currentLocation();
+                    if (loc && loc.start && loc.end && loc.start.cfi && loc.end.cfi && epubBook) {
+                        const range = await epubBook.getRange(loc.start.cfi, loc.end.cfi);
+                        if (range) {
+                            const txt = range.toString().trim();
+                            if (txt) return convertZhText(txt);
+                        }
+                    }
+                } catch (e) {}
+                try {
+                    const contents = epubRendition.getContents();
+                    if (contents && contents[0] && contents[0].document && contents[0].document.body) {
+                        return convertZhText(contents[0].document.body.innerText || '');
+                    }
+                } catch (e) {}
+                return '';
+            }
+
+            if (currentBookType === 'pdf' && pdfDoc) {
+                if (settings.pdfReflow) {
+                    const paras = Array.from(document.querySelectorAll('#pdf-reflow-view .reflow-para'));
+                    if (paras.length) return paras.map(p => p.textContent).join('\n');
+                }
+                try {
+                    const page = await pdfDoc.getPage(pdfPageNum);
+                    const vp = page.getViewport({ scale: 1 });
+                    const tc = await page.getTextContent();
+                    const blocks = extractNativePdfParagraphs(tc, vp);
+                    return convertZhText(blocks.map(b => b.text).join('\n'));
+                } catch (e) { return ''; }
+            }
+            return '';
+        }
+
+        function stopTts(resetState = true) {
+            ttsRunToken++;
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            if (resetState) {
+                ttsState = 'idle';
+                ttsChunks = [];
+                ttsChunkIdx = 0;
+                syncTtsUI();
+            }
+        }
+
+        function speakNextChunk(myToken) {
+            if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+            if (ttsChunkIdx >= ttsChunks.length) {
+                // 本頁朗讀完畢
+                if (settings.ttsAutoNext !== false) {
+                    advancePageForTts(myToken);
+                } else {
+                    stopTts(true);
+                    showToast('本頁朗讀完畢');
+                }
+                return;
+            }
+
+            const sentence = ttsChunks[ttsChunkIdx];
+            document.getElementById('tts-mini-text').textContent = sentence;
+
+            const utter = new SpeechSynthesisUtterance(sentence);
+            const resolved = resolveTtsVoiceAndPitch(settings.ttsGender || 'female');
+            if (resolved.voice) utter.voice = resolved.voice;
+            utter.lang = (resolved.voice && resolved.voice.lang) ? resolved.voice.lang : 'zh-TW';
+            utter.rate = Number(settings.ttsRate || 1.0);
+            utter.pitch = resolved.pitch;
+
+            utter.onend = () => {
+                if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+                ttsChunkIdx++;
+                speakNextChunk(myToken);
+            };
+            utter.onerror = (ev) => {
+                if (myToken !== ttsRunToken) return;
+                if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
+                ttsChunkIdx++;
+                speakNextChunk(myToken);
+            };
+
+            try {
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                stopTts(true);
+                showToast('語音朗讀啟動失敗');
+            }
+        }
+
+        async function advancePageForTts(myToken) {
+            if (myToken !== ttsRunToken) return;
+            let moved = false;
+            if (currentBookType === 'epub') {
+                moved = await turnEpubPageSafely('next');
+            } else if (currentBookType === 'pdf') {
+                if (pdfDoc && pdfPageNum < pdfDoc.numPages) {
+                    pdfPageNum++;
+                    await renderPdfPage(false);
+                    moved = true;
+                }
+            } else if (isTextFormat(currentBookType)) {
+                if (txtPageIdx < txtPages.length - 1) {
+                    txtPageIdx++;
+                    await renderTxtPage();
+                    moved = true;
+                }
+            }
+
+            if (myToken !== ttsRunToken) return;
+            if (!moved) {
+                stopTts(true);
+                showToast('全書朗讀完畢');
+                return;
+            }
+
+            setTimeout(async () => {
+                if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+                const nextText = await getCurrentPageSpeechText();
+                if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+                const chunks = splitTextToSpeechChunks(nextText);
+                if (!chunks.length) {
+                    // 若遇到純插圖頁，自動再往下翻一頁尋找文字
+                    advancePageForTts(myToken);
+                    return;
+                }
+                ttsChunks = chunks;
+                ttsChunkIdx = 0;
+                speakNextChunk(myToken);
+            }, 320);
+        }
+
+        async function startTtsCurrentPage(resumeFromIdx = 0) {
+            if (!('speechSynthesis' in window)) {
+                showToast('此裝置瀏覽器不支援語音朗讀功能');
+                return;
+            }
+            if (currentBookType === 'cbz') {
+                showToast('漫畫圖包格式不支援文字朗讀');
+                return;
+            }
+            if (ttsState === 'paused' && resumeFromIdx > 0 && ttsChunks.length) {
+                ttsState = 'speaking';
+                syncTtsUI();
+                const token = ++ttsRunToken;
+                window.speechSynthesis.cancel();
+                speakNextChunk(token);
+                return;
+            }
+
+            const text = await getCurrentPageSpeechText();
+            const chunks = splitTextToSpeechChunks(text);
+            if (!chunks.length) {
+                if (currentBookType === 'pdf' && !settings.pdfReflow) {
+                    showToast('此頁無原生文字，請先在「閱讀設定」開啟文字重排 OCR');
+                } else {
+                    showToast('目前頁面沒有可朗讀的文字');
+                }
+                return;
+            }
+
+            stopTts(false);
+            ttsChunks = chunks;
+            ttsChunkIdx = Math.max(0, Math.min(chunks.length - 1, resumeFromIdx));
+            ttsState = 'speaking';
+            syncTtsUI();
+            const token = ++ttsRunToken;
+            speakNextChunk(token);
+        }
+
+        function toggleTtsPauseResume() {
+            if (ttsState === 'speaking') {
+                ttsRunToken++;
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+                ttsState = 'paused';
+                syncTtsUI();
+            } else if (ttsState === 'paused') {
+                startTtsCurrentPage(ttsChunkIdx);
+            } else {
+                startTtsCurrentPage(0);
+            }
+        }
+
+        /* =========================================================
+           15. 翻頁控制與特效
            ========================================================= */
         function playPageFx(dir) {
             if (settings.pageFx === 'none') return;
@@ -3293,6 +3761,7 @@
 
         function goNextPage() {
             if (!currentBook) return;
+            stopTts(true);
             playPageFx('next');
             if (currentBookType === 'epub') turnEpubPageSafely('next');
             else if (currentBookType === 'pdf') {
@@ -3307,6 +3776,7 @@
 
         function goPrevPage() {
             if (!currentBook) return;
+            stopTts(true);
             playPageFx('prev');
             if (currentBookType === 'epub') turnEpubPageSafely('prev');
             else if (currentBookType === 'pdf') {
@@ -3320,7 +3790,7 @@
         }
 
         /* =========================================================
-           15. 畫線註記與書籤管理
+           16. 畫線註記與書籤管理
            ========================================================= */
         async function getBookNotes() {
             if (!currentBook) return { bookId: '', highlights: [], bookmarks: [] };
@@ -3414,6 +3884,7 @@
                     renderHighlightsList();
                 };
                 card.onclick = () => {
+                    stopTts(true);
                     if (currentBookType === 'epub' && h.cfi && epubRendition) epubRendition.display(h.cfi);
                     else if (currentBookType === 'pdf' && h.pdfPage != null) { pdfPageNum = h.pdfPage; renderPdfPage(false); }
                     else if (isTextFormat(currentBookType) && h.pageIdx != null) { txtPageIdx = h.pageIdx; renderTxtPage(); }
@@ -3463,6 +3934,7 @@
                     renderBookmarksList();
                 };
                 card.onclick = () => {
+                    stopTts(true);
                     if (currentBookType === 'epub' && bm.cfi && epubRendition) epubRendition.display(bm.cfi);
                     else if (currentBookType === 'pdf' && bm.pdfPage != null) { pdfPageNum = bm.pdfPage; renderPdfPage(false); }
                     else if (currentBookType === 'cbz' && bm.comicIdx != null) { comicPageIdx = bm.comicIdx; renderComicPage(); }
@@ -3494,7 +3966,7 @@
         }
 
         /* =========================================================
-           16. 抽屜 / 彈窗控制與事件綁定
+           17. 抽屜 / 彈窗控制與事件綁定
            ========================================================= */
         function closeAllDrawers() {
             document.getElementById('backdrop').classList.add('hidden');
@@ -3585,7 +4057,12 @@
             document.getElementById('helper-search-go').onclick = runHelperSearch;
             document.getElementById('helper-search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHelperSearch(); });
 
-            // 閱讀工具列
+            // 閱讀工具列（包含新增的「朗讀」按鈕）
+            document.getElementById('tts-btn').onclick = () => {
+                refreshTtsVoices();
+                syncTtsUI();
+                openDrawer('tts-drawer');
+            };
             document.getElementById('toc-btn').onclick = () => openDrawer('toc-drawer');
             document.getElementById('highlights-btn').onclick = () => openDrawer('highlights-drawer');
             document.getElementById('bookmarks-btn').onclick = () => openDrawer('bookmarks-drawer');
@@ -3595,8 +4072,47 @@
             document.getElementById('next-page-btn').onclick = goNextPage;
             document.getElementById('add-bookmark-btn').onclick = addBookmark;
 
+            // 語音朗讀控制項
+            document.querySelectorAll('#tts-gender-grid .gender-card').forEach(btn => {
+                btn.onclick = () => {
+                    settings.ttsGender = btn.dataset.ttsGender;
+                    settings.ttsVoiceURI = 'auto';
+                    saveSettings();
+                    refreshTtsVoices();
+                    syncTtsUI();
+                    if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+                };
+            });
+            document.getElementById('tts-play-btn').onclick = () => {
+                if (ttsState === 'speaking' || ttsState === 'paused') {
+                    toggleTtsPauseResume();
+                } else {
+                    closeAllDrawers();
+                    startTtsCurrentPage(0);
+                }
+            };
+            document.getElementById('tts-stop-btn').onclick = () => stopTts(true);
+            document.getElementById('tts-mini-toggle').onclick = toggleTtsPauseResume;
+            document.getElementById('tts-mini-stop').onclick = () => stopTts(true);
+            document.getElementById('tts-rate-range').oninput = (e) => {
+                settings.ttsRate = Number(e.target.value);
+                saveSettings();
+                syncTtsUI();
+                if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+            };
+            document.getElementById('tts-autonext-check').onchange = (e) => {
+                settings.ttsAutoNext = e.target.checked;
+                saveSettings();
+            };
+            document.getElementById('tts-voice-select').onchange = (e) => {
+                settings.ttsVoiceURI = e.target.value;
+                saveSettings();
+                if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+            };
+
             // PDF 專屬：文字重排控制項
             document.getElementById('pdf-reflow-toggle-btn').onclick = () => {
+                stopTts(true);
                 settings.pdfReflow = !settings.pdfReflow;
                 saveSettings();
                 syncControlsUI();
@@ -3617,6 +4133,7 @@
             };
             document.getElementById('pdf-force-ocr-btn').onclick = () => {
                 if (currentBookType !== 'pdf') return;
+                stopTts(true);
                 settings.pdfReflow = true;
                 saveSettings();
                 syncControlsUI();
@@ -3750,7 +4267,7 @@
                 settings.customBg = ''; saveSettings(); applyThemeAndAppearance(); showToast('已恢復預設花瓣背景');
             };
 
-            // 觸控滑動翻頁（TXT / PDF / CBZ，避開 PDF 重排垂直捲動誤觸）
+            // 觸控滑動翻頁
             let tStartX = 0, tStartY = 0;
             ['txt-viewer', 'pdf-viewer', 'comic-viewer'].forEach(id => {
                 const el = document.getElementById(id);
@@ -3793,10 +4310,15 @@
                 clampHelperCoords();
                 scheduleRelayout(false);
             });
+
+            if ('speechSynthesis' in window) {
+                refreshTtsVoices();
+                window.speechSynthesis.onvoiceschanged = refreshTtsVoices;
+            }
         }
 
         /* =========================================================
-           17. 啟動流程與 Service Worker 註冊
+           18. 啟動流程與 Service Worker 註冊
            ========================================================= */
         async function boot() {
             applyThemeAndAppearance();
