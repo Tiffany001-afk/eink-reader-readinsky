@@ -274,7 +274,7 @@
             font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap;
         }
 
-        /* 底部翻頁列（書架與閱讀共用樣式） */
+        /* 底部翻頁列 */
         .bottom-bar {
             flex-shrink: 0;
             background: var(--bg-header);
@@ -342,11 +342,11 @@
         }
         body.dark-mode #pdf-canvas { filter: invert(0.88) hue-rotate(180deg); }
 
-        /* 朗讀浮動迷你控制列（朗讀中或暫停時顯示於畫面底部，不遮擋操作） */
+        /* 朗讀浮動迷你控制列 */
         #tts-mini-bar {
             position: absolute; z-index: 8;
             left: 50%; bottom: 10px; transform: translateX(-50%);
-            width: min(460px, calc(100% - 20px));
+            width: min(480px, calc(100% - 20px));
             background: var(--bg-surface);
             border: 1.5px solid #287D72;
             border-radius: 999px;
@@ -372,7 +372,7 @@
             padding: 4px 10px; font-size: 12px; border-radius: 999px;
         }
 
-        /* 朗讀性別選擇大卡片 */
+        /* 朗讀性別與引擎卡片 */
         .gender-grid {
             display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
         }
@@ -380,9 +380,9 @@
             appearance: none; -webkit-appearance: none;
             background: var(--bg-subtle);
             border: 2px solid var(--border-color);
-            border-radius: 12px; padding: 12px 10px;
+            border-radius: 12px; padding: 10px 8px;
             color: var(--text-main); cursor: pointer;
-            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
             transition: border-color 0.15s, background 0.15s;
         }
         .gender-card.active {
@@ -393,9 +393,15 @@
             border-color: #46AD9F;
             background: rgba(70, 173, 159, 0.18);
         }
-        .gender-icon { font-size: 26px; line-height: 1.1; }
-        .gender-name { font-size: 14px; font-weight: 800; }
+        .gender-icon { font-size: 24px; line-height: 1.1; }
+        .gender-name { font-size: 13.5px; font-weight: 800; }
         .gender-desc { font-size: 11px; color: var(--muted); }
+
+        .voai-badge {
+            font-size: 10.5px; font-weight: 800;
+            background: #287D72; color: #FFFFFF;
+            padding: 2px 7px; border-radius: 999px;
+        }
 
         /* PDF 文字重排視圖（含 OCR 辨識與插圖混排） */
         #pdf-reflow-view {
@@ -580,7 +586,7 @@
         }
         .drawer {
             position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
-            width: min(360px, 92vw);
+            width: min(370px, 92vw);
             background: var(--bg-surface);
             border-left: 1px solid var(--border-color);
             box-shadow: var(--shadow);
@@ -731,7 +737,6 @@
         @media (max-width: 720px) {
             .btn-sub { display: none; }
 
-            /* 書架頂部改為俐落雙排，絕不擠壓或跑版 */
             .shelf-header {
                 flex-direction: column; align-items: stretch; gap: 8px;
                 padding: max(8px, env(safe-area-inset-top)) 10px 8px;
@@ -750,7 +755,6 @@
                 padding: 6px 8px; font-size: 12.5px;
             }
 
-            /* 書架六宮格手機版 2x3 */
             .shelf-main {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 grid-template-rows: repeat(3, minmax(0, 1fr));
@@ -761,7 +765,6 @@
             .book-fmt-badge { font-size: 9px; padding: 1px 5px; }
             .book-del-btn { width: 22px; height: 22px; font-size: 12px; }
 
-            /* 閱讀畫面維持清爽單排工具列（可順滑橫捲，文字不直排折斷） */
             .reader-header {
                 padding: max(6px, env(safe-area-inset-top)) 8px 6px;
                 gap: 5px;
@@ -771,12 +774,10 @@
                 padding: 6px 9px; font-size: 12px; border-radius: 8px;
             }
 
-            /* 底部翻頁列緊湊好按 */
             .bottom-bar { min-height: 44px; }
             .bottom-nav-btn { padding: 8px 13px; font-size: 13px; }
             .bottom-center { font-size: 12px; padding: 0 6px; }
 
-            /* 統計頁面適配 */
             .stats-body { padding: 10px; gap: 10px; }
             .stats-card { padding: 10px; }
             .stats-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -786,10 +787,7 @@
             .cal-day-min { font-size: 9px; }
             .cal-day-book { display: none; }
 
-            /* 防止 iOS Safari 點擊輸入框自動放大畫面 */
             .setting-select, .setting-input { font-size: 16px; }
-
-            /* 小幫手尺寸略微縮小不擋書架 */
             #helper-widget, .helper-avatar { width: 54px; height: 54px; }
         }
     </style>
@@ -866,7 +864,7 @@
             <!-- 朗讀懸浮迷你控制列 -->
             <div id="tts-mini-bar" class="hidden">
                 <div class="tts-mini-info">
-                    <span class="tts-gender-pill" id="tts-mini-gender">👩 女聲</span>
+                    <span class="tts-gender-pill" id="tts-mini-gender">👩 佑希</span>
                     <span id="tts-mini-text" style="overflow:hidden;text-overflow:ellipsis;">準備朗讀...</span>
                 </div>
                 <div class="tts-mini-actions">
@@ -901,7 +899,6 @@
         </header>
 
         <div class="stats-body">
-            <!-- 互動式閱讀日曆 -->
             <div class="stats-card">
                 <div class="stats-card-title">
                     <span id="stats-month-title">📅 閱讀日曆</span>
@@ -914,16 +911,13 @@
                 <div id="stats-day-detail" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-color);font-size:13px;"></div>
             </div>
 
-            <!-- 4 張圖示數據卡 -->
             <div class="stats-kpi-grid" id="stats-kpi-grid"></div>
 
-            <!-- 每日閱讀時長柱狀圖 -->
             <div class="stats-card">
                 <div class="stats-card-title"><span>📈 本月每日閱讀時長（分鐘）</span></div>
                 <div class="bar-chart" id="stats-bar-chart"></div>
             </div>
 
-            <!-- 本月書籍閱讀歸納排行 -->
             <div class="stats-card">
                 <div class="stats-card-title"><span>📚 本月書籍閱讀排行</span></div>
                 <div id="stats-book-rank" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -940,57 +934,123 @@
     <!-- ================= 遮罩與抽屜 / 彈窗 ================= -->
     <div id="backdrop" class="backdrop hidden"></div>
 
-    <!-- 語音朗讀抽屜 -->
+    <!-- 語音朗讀抽屜（整合 VoAI 絕好聲創真人聲優 ＋ 裝置離線語音雙引擎） -->
     <aside id="tts-drawer" class="drawer hidden">
         <div class="drawer-header">
-            <span>🔊 語音朗讀（男女聲切換）</span>
+            <span>🔊 台灣真人語音朗讀</span>
             <button class="ui-btn" data-close-drawer>關閉</button>
         </div>
         <div class="drawer-body">
+            <!-- 1. 選擇朗讀引擎 -->
             <div class="setting-group">
-                <div class="setting-label"><span>🎙 選擇朗讀聲音版本</span></div>
-                <div class="gender-grid" id="tts-gender-grid">
-                    <button type="button" class="gender-card active" data-tts-gender="female">
-                        <span class="gender-icon">👩</span>
-                        <span class="gender-name">女生版本</span>
-                        <span class="gender-desc">溫柔清晰女聲</span>
+                <div class="setting-label">
+                    <span>🎛️ 選擇語音引擎</span>
+                    <span class="voai-badge">支援 VoAI 聲優</span>
+                </div>
+                <div class="gender-grid" id="tts-provider-grid">
+                    <button type="button" class="gender-card active" data-tts-provider="voai">
+                        <span class="gender-icon">🎙️</span>
+                        <span class="gender-name">VoAI 絕好聲創</span>
+                        <span class="gender-desc">台灣超擬真 AI 聲優</span>
                     </button>
-                    <button type="button" class="gender-card" data-tts-gender="male">
-                        <span class="gender-icon">👨</span>
-                        <span class="gender-name">男生版本</span>
-                        <span class="gender-desc">沉穩磁性男聲</span>
+                    <button type="button" class="gender-card" data-tts-provider="browser">
+                        <span class="gender-icon">📱</span>
+                        <span class="gender-name">裝置內建語音</span>
+                        <span class="gender-desc">免金鑰 · 完全離線</span>
                     </button>
                 </div>
             </div>
 
+            <!-- 2. VoAI 絕好聲創專屬設定區 -->
+            <div class="setting-group" id="voai-config-group">
+                <div class="setting-label">
+                    <span>🔑 VoAI API Key</span>
+                    <a href="https://app.voai.ai/api-topup" target="_blank" rel="noopener" style="font-size:11.5px;color:#287D72;font-weight:700;text-decoration:none;">前往取得金鑰 ↗</a>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <input type="password" id="voai-apikey-input" class="setting-input" style="flex:1;min-width:0;" placeholder="貼上您的 VoAI x-api-key...">
+                    <button class="ui-btn primary" id="voai-connect-btn" style="background:#287D72;border-color:#1F635A;">載入聲優</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+                    <span id="voai-quota-text" style="font-size:11.5px;color:var(--muted);">金鑰僅儲存於您的本機裝置</span>
+                    <button class="ui-btn" id="voai-quota-btn" style="padding:4px 8px;font-size:11.5px;">查詢剩餘點數</button>
+                </div>
+            </div>
+
+            <!-- 3. 男生／女生版本快捷選擇 -->
             <div class="setting-group">
-                <div class="setting-label"><span>▶ 朗讀播放控制</span></div>
+                <div class="setting-label"><span>👥 選擇聲音性別版本</span></div>
+                <div class="gender-grid" id="tts-gender-grid">
+                    <button type="button" class="gender-card active" data-tts-gender="female">
+                        <span class="gender-icon">👩</span>
+                        <span class="gender-name">台灣女生版本</span>
+                        <span class="gender-desc">溫柔清晰 · 台灣口音</span>
+                    </button>
+                    <button type="button" class="gender-card" data-tts-gender="male">
+                        <span class="gender-icon">👨</span>
+                        <span class="gender-name">台灣男生版本</span>
+                        <span class="gender-desc">沉穩親切 · 台灣口音</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. VoAI 聲優與語氣風格選擇 -->
+            <div class="setting-group" id="voai-actor-group">
+                <div class="setting-label"><span>🎭 選擇 VoAI 台灣聲優</span></div>
+                <select id="voai-speaker-select" class="setting-select">
+                    <option value="">請先貼上 API Key 並點擊「載入聲優」</option>
+                </select>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+                    <div>
+                        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">語氣風格</div>
+                        <select id="voai-style-select" class="setting-select">
+                            <option value="預設">預設</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">語音模型</div>
+                        <select id="voai-model-select" class="setting-select">
+                            <option value="Neo">Neo（故事情感）</option>
+                            <option value="Classic">Classic（長文極速）</option>
+                            <option value="Sota+">Sota+（最高擬真）</option>
+                            <option value="Mosa">Mosa（國台語）</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-label" style="margin-top:6px;"><span>🎵 音調微調 (Pitch)</span><span id="voai-pitch-val">0</span></div>
+                <input type="range" id="voai-pitch-range" min="-3" max="3" step="1" value="0">
+            </div>
+
+            <!-- 5. 播放與試聽控制 -->
+            <div class="setting-group">
+                <div class="setting-label"><span>▶ 朗讀播放與試聽</span></div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                     <button class="ui-btn primary" id="tts-play-btn" style="background:#287D72;border-color:#1F635A;">▶ 開始朗讀本頁</button>
                     <button class="ui-btn" id="tts-stop-btn">⏹ 停止朗讀</button>
                 </div>
+                <button class="ui-btn" id="tts-sample-btn" style="margin-top:2px;">🎧 試聽目前聲音效果</button>
                 <div id="tts-status-hint" style="font-size:12px;color:var(--muted);background:var(--bg-subtle);padding:8px 10px;border-radius:8px;line-height:1.45;">
-                    目前狀態：待命中，點擊「開始朗讀本頁」即可聽書。
+                    目前狀態：待命中。
                 </div>
             </div>
 
+            <!-- 6. 語速與自動翻頁 -->
             <div class="setting-group">
                 <div class="setting-label"><span>⏩ 朗讀語速</span><span id="tts-rate-val">1.0x</span></div>
-                <input type="range" id="tts-rate-range" min="0.7" max="1.6" step="0.1" value="1.0">
+                <input type="range" id="tts-rate-range" min="0.7" max="1.5" step="0.1" value="1.0">
                 <label class="setting-check" style="margin-top:6px;">
                     <input type="checkbox" id="tts-autonext-check" checked>
                     <span>讀完本頁後自動翻到下一頁繼續朗讀</span>
                 </label>
             </div>
 
-            <div class="setting-group">
-                <div class="setting-label"><span>🔈 系統語音引擎（選用）</span></div>
+            <!-- 7. 裝置內建離線語音選單（切換至裝置語音時顯示） -->
+            <div class="setting-group hidden" id="browser-voice-group">
+                <div class="setting-label"><span>🔈 裝置內建語音引擎</span></div>
                 <select id="tts-voice-select" class="setting-select">
-                    <option value="auto">自動依男女版本配對最佳語音</option>
+                    <option value="auto">自動配對台灣口吻語音</option>
                 </select>
-                <div style="font-size:11.5px;color:var(--muted);line-height:1.45;">
-                    支援 EPUB、PDF（含文字重排）、TXT、DOCX、Markdown 與 HTML 格式。
-                </div>
+                <div id="tts-matched-voice-info" style="font-size:11.5px;color:#287D72;font-weight:700;"></div>
             </div>
         </div>
     </aside>
@@ -1328,7 +1388,7 @@
         /* =========================================================
            2. 狀態與設定（localStorage + IndexedDB）
            ========================================================= */
-        const STORAGE_SETTINGS = 'eink_reader_settings_v4';
+        const STORAGE_SETTINGS = 'eink_reader_settings_v5';
         const STORAGE_STATS = 'eink_reader_daily_stats_v1';
         const DB_NAME = 'EinkReaderDB_v2';
         const DB_VER = 1;
@@ -1354,6 +1414,12 @@
             pdfReflow: false,
             pdfOcrLang: 'chi_tra+eng',
             pdfReflowImages: true,
+            ttsProvider: 'voai',
+            voaiApiKey: '',
+            voaiModel: 'Neo',
+            voaiSpeaker: '',
+            voaiStyle: '預設',
+            voaiPitch: 0,
             ttsGender: 'female',
             ttsRate: 1.0,
             ttsAutoNext: true,
@@ -1458,12 +1524,19 @@
         let modalOpenedAt = 0;
         let readingTimerId = null;
 
-        /* 語音朗讀執行期狀態 */
+        /* 語音朗讀執行期狀態（VoAI 絕好聲創 ＋ 裝置離線語音） */
         let ttsState = 'idle'; // 'idle' | 'speaking' | 'paused'
+        let ttsMode = 'book';  // 'book' | 'sample'
         let ttsChunks = [];
         let ttsChunkIdx = 0;
         let ttsRunToken = 0;
         let ttsVoicesList = [];
+        let ttsPauseTimer = null;
+
+        let voaiModelsData = []; // 來自 GET https://connect.voai.ai/TTS/GetSpeaker
+        let voaiAudioEl = null;
+        let voaiAudioCache = new Map();
+        let voaiInflightMap = new Map();
 
         /* =========================================================
            3. 工具函式（Toast、簡繁轉換、編碼、排版尺寸）
@@ -1474,7 +1547,7 @@
             el.textContent = msg;
             el.classList.add('show');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
         }
 
         function isTextFormat(fmt) {
@@ -1605,7 +1678,6 @@
             document.getElementById('dir-horizontal-btn').classList.toggle('active', settings.direction === 'horizontal');
             document.getElementById('dir-vertical-btn').classList.toggle('active', settings.direction === 'vertical');
 
-            // PDF 文字重排控制項同步
             const reflowBtn = document.getElementById('pdf-reflow-toggle-btn');
             reflowBtn.textContent = settings.pdfReflow ? '✅ 文字重排已開啟（點此切回原版面）' : '開啟 PDF 文字重排';
             reflowBtn.classList.toggle('active', !!settings.pdfReflow);
@@ -1705,7 +1777,6 @@
             return streak;
         }
 
-        /* 統計頁面渲染 */
         let statsYear = new Date().getFullYear();
         let statsMonth = new Date().getMonth();
         let statsSelectedDay = getTodayKey();
@@ -2401,6 +2472,7 @@
 
         function cleanupCurrentReader() {
             stopTts(true);
+            clearVoaiAudioCache();
             if (epubRendition) { try { epubRendition.destroy(); } catch (e) {} epubRendition = null; }
             if (epubBook) { try { epubBook.destroy(); } catch (e) {} epubBook = null; }
             epubBlobCache.forEach(u => URL.revokeObjectURL(u));
@@ -3441,65 +3513,338 @@
         }
 
         /* =========================================================
-           14. 語音朗讀引擎（男生 / 女生版本切換 ＋ 自動翻頁連讀）
+           14. 雙引擎台灣語音朗讀（VoAI 絕好聲創真人聲優 ＋ 裝置離線語音）
            ========================================================= */
+        function clearVoaiAudioCache() {
+            voaiAudioCache.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) {} });
+            voaiAudioCache.clear();
+            voaiInflightMap.clear();
+        }
+
+        function stopVoaiAudioElement() {
+            if (voaiAudioEl) {
+                try {
+                    voaiAudioEl.pause();
+                    voaiAudioEl.onended = null;
+                    voaiAudioEl.onerror = null;
+                    voaiAudioEl.removeAttribute('src');
+                } catch (e) {}
+                voaiAudioEl = null;
+            }
+        }
+
+        /* 連線 VoAI ConnectAPI 取得最新聲優列表 */
+        async function fetchVoaiSpeakers(silent = false) {
+            const apiKey = (settings.voaiApiKey || '').trim();
+            if (!apiKey) {
+                if (!silent) showToast('請先輸入您的 VoAI API Key');
+                return false;
+            }
+            try {
+                const res = await fetch('https://connect.voai.ai/TTS/GetSpeaker', {
+                    method: 'GET',
+                    headers: { 'x-api-key': apiKey }
+                });
+                if (!res.ok) {
+                    if (res.status === 401) throw new Error('API Key 無效或未授權 (401)');
+                    throw new Error(`無法取得聲優清單 (${res.status})`);
+                }
+                const json = await res.json();
+                const models = (json && json.data && Array.isArray(json.data.models)) ? json.data.models : [];
+                if (!models.length) throw new Error('回傳的聲優清單為空');
+                voaiModelsData = models;
+                try { localStorage.setItem('eink_voai_speakers_cache_v1', JSON.stringify(models)); } catch (e) {}
+                populateVoaiSpeakerSelectors(true);
+                if (!silent) showToast('已成功載入 VoAI 台灣聲優清單！');
+                return true;
+            } catch (err) {
+                if (!silent) showToast(err.message || '載入 VoAI 聲優失敗，請檢查金鑰與網路');
+                return false;
+            }
+        }
+
+        async function fetchVoaiQuota() {
+            const apiKey = (settings.voaiApiKey || '').trim();
+            if (!apiKey) {
+                showToast('請先輸入 VoAI API Key');
+                return;
+            }
+            const quotaEl = document.getElementById('voai-quota-text');
+            quotaEl.textContent = '正在查詢點數額度...';
+            try {
+                const res = await fetch('https://connect.voai.ai/Key/Usage', {
+                    method: 'GET',
+                    headers: { 'x-api-key': apiKey }
+                });
+                if (!res.ok) throw new Error(`查詢失敗 (${res.status})`);
+                const json = await res.json();
+                const d = (json && json.data) || json || {};
+                const remain = d.remaining_quota ?? d.quota ?? d.remain ?? d.balance ?? JSON.stringify(d);
+                quotaEl.textContent = `剩餘可用額度：${remain}`;
+                quotaEl.style.color = '#287D72';
+            } catch (err) {
+                quotaEl.textContent = '點數查詢失敗，請確認金鑰是否正確';
+                quotaEl.style.color = '#C85250';
+            }
+        }
+
+        function getVoaiSpeakersForCurrentFilter() {
+            const wantFemale = (settings.ttsGender || 'female') === 'female';
+            const preferredModel = settings.voaiModel || 'Neo';
+
+            // 依模型收集所有聲優，優先顯示目前選定模型的聲優
+            const allSpeakers = [];
+            for (const m of voaiModelsData) {
+                const ver = (m.info && m.info.version) || 'Neo';
+                for (const s of (m.speakers || [])) {
+                    const gStr = String(s.gender || '').toLowerCase();
+                    const isFem = gStr.includes('女') || gStr === 'female' || gStr === 'f';
+                    const isMal = gStr.includes('男') || gStr === 'male' || gStr === 'm';
+                    allSpeakers.push({
+                        name: s.name,
+                        version: ver,
+                        styles: Array.isArray(s.styles) && s.styles.length ? s.styles : ['預設'],
+                        gender: isFem ? 'female' : (isMal ? 'male' : 'unknown'),
+                        category: s.category || '',
+                        age: s.age || ''
+                    });
+                }
+            }
+
+            // 優先符合目前模型，若該模型無該性別聲優則放寬至全部模型
+            let genderMatched = allSpeakers.filter(s => s.gender === (wantFemale ? 'female' : 'male'));
+            if (!genderMatched.length) genderMatched = allSpeakers;
+
+            const modelMatched = genderMatched.filter(s => s.version === preferredModel);
+            return modelMatched.length ? modelMatched : genderMatched;
+        }
+
+        function populateVoaiSpeakerSelectors(autoPickOnMismatch = false) {
+            const spkSel = document.getElementById('voai-speaker-select');
+            const styleSel = document.getElementById('voai-style-select');
+            const modelSel = document.getElementById('voai-model-select');
+            if (!spkSel || !styleSel) return;
+
+            if (!voaiModelsData.length) {
+                try {
+                    const cached = JSON.parse(localStorage.getItem('eink_voai_speakers_cache_v1') || '[]');
+                    if (Array.isArray(cached) && cached.length) voaiModelsData = cached;
+                } catch (e) {}
+            }
+
+            if (!voaiModelsData.length) {
+                spkSel.innerHTML = '<option value="">請貼上 API Key 並點擊「載入聲優」</option>';
+                styleSel.innerHTML = '<option value="預設">預設</option>';
+                return;
+            }
+
+            // 更新可用模型選單
+            const availableVersions = Array.from(new Set(voaiModelsData.map(m => m.info && m.info.version).filter(Boolean)));
+            if (availableVersions.length) {
+                const verDesc = {
+                    'Neo': 'Neo（故事情感）',
+                    'Classic': 'Classic（長文極速）',
+                    'Sota+': 'Sota+（最高擬真）',
+                    'Mosa': 'Mosa（國台語）'
+                };
+                modelSel.innerHTML = availableVersions.map(v => `<option value="${v}">${verDesc[v] || v}</option>`).join('');
+                if (availableVersions.includes(settings.voaiModel)) modelSel.value = settings.voaiModel;
+                else {
+                    settings.voaiModel = availableVersions.includes('Neo') ? 'Neo' : availableVersions[0];
+                    modelSel.value = settings.voaiModel;
+                }
+            }
+
+            const list = getVoaiSpeakersForCurrentFilter();
+            spkSel.innerHTML = list.map(s => {
+                const extra = [s.category, s.age ? `${s.age}歲` : '', s.version].filter(Boolean).join(' · ');
+                return `<option value="${escapeHtml(s.name)}" data-version="${escapeHtml(s.version)}">${escapeHtml(s.name)}${extra ? `（${extra}）` : ''}</option>`;
+            }).join('');
+
+            const exists = list.some(s => s.name === settings.voaiSpeaker);
+            if (exists) {
+                spkSel.value = settings.voaiSpeaker;
+            } else if (list.length && (autoPickOnMismatch || !settings.voaiSpeaker)) {
+                settings.voaiSpeaker = list[0].name;
+                settings.voaiModel = list[0].version;
+                spkSel.value = settings.voaiSpeaker;
+                if (Array.from(modelSel.options).some(o => o.value === settings.voaiModel)) {
+                    modelSel.value = settings.voaiModel;
+                }
+                saveSettings();
+            }
+
+            const activeObj = list.find(s => s.name === spkSel.value) || list[0];
+            if (activeObj) {
+                styleSel.innerHTML = activeObj.styles.map(st => `<option value="${escapeHtml(st)}">${escapeHtml(st)}</option>`).join('');
+                if (activeObj.styles.includes(settings.voaiStyle)) styleSel.value = settings.voaiStyle;
+                else {
+                    settings.voaiStyle = activeObj.styles[0] || '預設';
+                    styleSel.value = settings.voaiStyle;
+                }
+            }
+        }
+
+        /* 向 VoAI 取得單段語音 Blob URL（含快取與背景預載去重） */
+        async function fetchVoaiSpeechUrl(text) {
+            const apiKey = (settings.voaiApiKey || '').trim();
+            if (!apiKey) throw new Error('尚未設定 VoAI API Key');
+
+            const speaker = settings.voaiSpeaker || ((settings.ttsGender === 'male') ? '子墨' : '佑希');
+            const version = settings.voaiModel || 'Neo';
+            const style = settings.voaiStyle || '預設';
+            const speed = Math.max(0.5, Math.min(1.5, Number(settings.ttsRate || 1.0)));
+            const pitch_shift = Math.max(-5, Math.min(5, Number(settings.voaiPitch || 0)));
+
+            const cacheKey = `${version}|${speaker}|${style}|${speed}|${pitch_shift}|${text}`;
+            if (voaiAudioCache.has(cacheKey)) return voaiAudioCache.get(cacheKey);
+            if (voaiInflightMap.has(cacheKey)) return await voaiInflightMap.get(cacheKey);
+
+            const reqPromise = (async () => {
+                const payload = {
+                    version,
+                    text,
+                    speaker,
+                    style,
+                    speed,
+                    pitch_shift,
+                    style_weight: 0,
+                    breath_pause: 0
+                };
+                const res = await fetch('https://connect.voai.ai/TTS/Speech', {
+                    method: 'POST',
+                    headers: {
+                        'x-api-key': apiKey,
+                        'x-output-format': 'mp3',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    let errMsg = `VoAI 語音生成失敗 (${res.status})`;
+                    try {
+                        const errJson = await res.json();
+                        if (errJson && (errJson.message || errJson.detail)) errMsg = errJson.message || errJson.detail;
+                    } catch (e) {}
+                    throw new Error(errMsg);
+                }
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                voaiAudioCache.set(cacheKey, objUrl);
+                // 最多快取 60 段音訊避免記憶體過高
+                if (voaiAudioCache.size > 60) {
+                    const oldest = voaiAudioCache.keys().next().value;
+                    try { URL.revokeObjectURL(voaiAudioCache.get(oldest)); } catch (e) {}
+                    voaiAudioCache.delete(oldest);
+                }
+                return objUrl;
+            })();
+
+            voaiInflightMap.set(cacheKey, reqPromise);
+            try {
+                return await reqPromise;
+            } finally {
+                voaiInflightMap.delete(cacheKey);
+            }
+        }
+
+        /* 裝置內建離線語音輔助 */
+        function isTaiwanVoice(v) {
+            const lang = (v.lang || '').toLowerCase();
+            const name = (v.name || '').toLowerCase();
+            return lang.includes('tw') || lang.includes('hant-tw')
+                || /taiwan|臺灣|台灣|hsiaochen|hsiaoyu|yunjhe|mei-jia|meijia|yating|zhiwei|hanhan|曉臻|曉雨|雲哲|美佳|雅婷|志偉/.test(name);
+        }
+
         function refreshTtsVoices() {
             if (!('speechSynthesis' in window)) return;
             ttsVoicesList = window.speechSynthesis.getVoices() || [];
             const sel = document.getElementById('tts-voice-select');
             if (!sel) return;
             const prevVal = settings.ttsVoiceURI || 'auto';
-            sel.innerHTML = '<option value="auto">自動依男女版本配對最佳語音</option>';
-            const zhVoices = ttsVoicesList.filter(v => /zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
-            const otherVoices = ttsVoicesList.filter(v => !/zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
-            [...zhVoices, ...otherVoices].forEach(v => {
+            sel.innerHTML = '<option value="auto">自動配對台灣口吻語音</option>';
+
+            const twVoices = ttsVoicesList.filter(v => isTaiwanVoice(v));
+            const otherZh = ttsVoicesList.filter(v => !isTaiwanVoice(v) && /zh|cmn|yue|hk|cn/i.test(v.lang || ''));
+            const others = ttsVoicesList.filter(v => !/zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
+
+            [...twVoices, ...otherZh, ...others].forEach(v => {
                 const opt = document.createElement('option');
                 opt.value = v.voiceURI;
-                opt.textContent = `${v.name} (${v.lang})`;
+                const tag = isTaiwanVoice(v) ? '🇹🇼 台灣 · ' : '';
+                opt.textContent = `${tag}${v.name} (${v.lang})`;
                 sel.appendChild(opt);
             });
             if (Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
             else sel.value = 'auto';
         }
 
-        function resolveTtsVoiceAndPitch(gender) {
+        function resolveTaiwaneseVoice(gender) {
             const voices = ttsVoicesList.length ? ttsVoicesList : (('speechSynthesis' in window) ? window.speechSynthesis.getVoices() : []);
             if (settings.ttsVoiceURI && settings.ttsVoiceURI !== 'auto') {
                 const manual = voices.find(v => v.voiceURI === settings.ttsVoiceURI);
-                if (manual) return { voice: manual, pitch: gender === 'male' ? 0.92 : 1.05, matchedGender: true };
+                if (manual) return { voice: manual, basePitch: 1.0, rateScale: 1.0, label: `${manual.name} (${manual.lang})` };
             }
-
+            const twVoices = voices.filter(v => isTaiwanVoice(v));
             const zhVoices = voices.filter(v => /zh|cmn|yue|tw|hk|cn/i.test(v.lang || ''));
-            const pool = zhVoices.length ? zhVoices : voices;
+            const pool = twVoices.length ? twVoices : (zhVoices.length ? zhVoices : voices);
 
-            const femaleRe = /female|woman|girl|xiaoxiao|xiaoyi|hsiaochen|hsiaoyu|huihui|yaoyao|tracy|hanhan|mei-jia|sin-ji|ting-ting|tingting|女|曉|慧|雅|美|婷/i;
-            const maleRe = /male|man|boy|yunxi|yunjian|yunyang|kangkang|danny|zhiwei|wanlung|男|雲|康|偉|強|志/i;
-
-            // 優先台灣／繁體中文，其次其他中文
-            const rankLang = (v) => /tw|hant/i.test(v.lang) ? 0 : (/hk|yue/i.test(v.lang) ? 1 : 2);
-            const sortedPool = [...pool].sort((a, b) => rankLang(a) - rankLang(b));
+            const twFemaleRe = /hsiaochen|hsiaoyu|mei-jia|meijia|yating|hanhan|曉臻|曉雨|美佳|雅婷/i;
+            const twMaleRe = /yunjhe|yun-jhe|zhiwei|zhi-wei|雲哲|志偉/i;
+            const generalFemaleRe = /female|woman|girl|xiaoxiao|xiaoyi|huihui|yaoyao|tracy|sin-ji|ting-ting|tingting|女|曉|慧|雅|美|婷/i;
+            const generalMaleRe = /male|man|boy|wanlung|yunxi|yunjian|yunyang|kangkang|danny|男|雲|龍|康|偉|強|志/i;
+            const naturalRank = (v) => /natural|online|google|neural/i.test(v.name || '') ? 0 : 1;
+            const sortedPool = [...pool].sort((a, b) => naturalRank(a) - naturalRank(b));
 
             if (gender === 'female') {
-                const fVoice = sortedPool.find(v => femaleRe.test(v.name || '') || femaleRe.test(v.voiceURI || ''));
-                if (fVoice) return { voice: fVoice, pitch: 1.04, matchedGender: true };
-                const fallback = sortedPool.find(v => !maleRe.test(v.name || '')) || sortedPool[0] || null;
-                return { voice: fallback, pitch: 1.14, matchedGender: false };
+                const v = sortedPool.find(x => twFemaleRe.test(x.name || ''))
+                    || sortedPool.find(x => generalFemaleRe.test(x.name || ''))
+                    || sortedPool.find(x => !twMaleRe.test(x.name || '') && !generalMaleRe.test(x.name || ''))
+                    || sortedPool[0] || null;
+                return { voice: v, basePitch: 1.0, rateScale: 1.0, label: v ? `${v.name} (${v.lang})` : '系統預設台灣女聲' };
             } else {
-                const mVoice = sortedPool.find(v => maleRe.test(v.name || '') || maleRe.test(v.voiceURI || ''));
-                if (mVoice) return { voice: mVoice, pitch: 0.96, matchedGender: true };
+                const twMale = sortedPool.find(x => twMaleRe.test(x.name || ''));
+                if (twMale) return { voice: twMale, basePitch: 1.0, rateScale: 0.98, label: `${twMale.name} (${twMale.lang})` };
+                if (twVoices.length) {
+                    const twBase = sortedPool[0];
+                    return { voice: twBase, basePitch: 0.85, rateScale: 0.96, label: `${twBase.name}（台灣腔男聲調校）` };
+                }
+                const otherMale = sortedPool.find(x => generalMaleRe.test(x.name || ''));
+                if (otherMale) return { voice: otherMale, basePitch: 0.98, rateScale: 0.98, label: `${otherMale.name} (${otherMale.lang})` };
                 const fallback = sortedPool[0] || null;
-                return { voice: fallback, pitch: 0.78, matchedGender: false };
+                return { voice: fallback, basePitch: 0.85, rateScale: 0.96, label: fallback ? `${fallback.name}（男聲調校）` : '系統預設男聲' };
             }
         }
 
         function syncTtsUI() {
+            const provider = settings.ttsProvider || 'voai';
             const gender = settings.ttsGender || 'female';
+
+            document.querySelectorAll('#tts-provider-grid .gender-card').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.ttsProvider === provider);
+            });
             document.querySelectorAll('#tts-gender-grid .gender-card').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.ttsGender === gender);
             });
+
+            document.getElementById('voai-config-group').classList.toggle('hidden', provider !== 'voai');
+            document.getElementById('voai-actor-group').classList.toggle('hidden', provider !== 'voai');
+            document.getElementById('browser-voice-group').classList.toggle('hidden', provider === 'voai');
+
+            const keyInput = document.getElementById('voai-apikey-input');
+            if (keyInput && keyInput.value !== (settings.voaiApiKey || '')) {
+                keyInput.value = settings.voaiApiKey || '';
+            }
+            document.getElementById('voai-pitch-range').value = settings.voaiPitch || 0;
+            document.getElementById('voai-pitch-val').textContent = (settings.voaiPitch > 0 ? '+' : '') + (settings.voaiPitch || 0);
+
             document.getElementById('tts-rate-range').value = settings.ttsRate || 1.0;
             document.getElementById('tts-rate-val').textContent = Number(settings.ttsRate || 1.0).toFixed(1) + 'x';
             document.getElementById('tts-autonext-check').checked = settings.ttsAutoNext !== false;
+
+            const resolved = resolveTaiwaneseVoice(gender);
+            const infoEl = document.getElementById('tts-matched-voice-info');
+            if (infoEl) infoEl.textContent = `目前裝置語音：${resolved.label}`;
 
             const topBtn = document.getElementById('tts-btn');
             const miniBar = document.getElementById('tts-mini-bar');
@@ -3508,7 +3853,10 @@
             const playBtn = document.getElementById('tts-play-btn');
             const statusHint = document.getElementById('tts-status-hint');
 
-            miniGender.textContent = gender === 'male' ? '👨 男聲' : '👩 女聲';
+            const speakerLabel = provider === 'voai'
+                ? `${gender === 'male' ? '👨' : '👩'} VoAI · ${settings.voaiSpeaker || (gender === 'male' ? '子墨' : '佑希')}`
+                : `${gender === 'male' ? '👨 裝置男聲' : '👩 裝置女聲'}`;
+            miniGender.textContent = speakerLabel;
 
             if (ttsState === 'speaking') {
                 topBtn.textContent = '🔊 朗讀中';
@@ -3516,41 +3864,86 @@
                 miniBar.classList.remove('hidden');
                 miniToggle.textContent = '⏸ 暫停';
                 playBtn.textContent = '⏸ 暫停朗讀';
-                statusHint.textContent = `目前狀態：正在以「${gender === 'male' ? '男生版本' : '女生版本'}」朗讀中...`;
+                statusHint.textContent = `目前狀態：正在以「${speakerLabel}」朗讀中...`;
             } else if (ttsState === 'paused') {
                 topBtn.textContent = '🔊 已暫停';
                 topBtn.classList.add('speaking');
                 miniBar.classList.remove('hidden');
                 miniToggle.textContent = '▶ 繼續';
                 playBtn.textContent = '▶ 繼續朗讀';
-                statusHint.textContent = '目前狀態：朗讀已暫停，可隨時繼續或切換男女聲。';
+                statusHint.textContent = '目前狀態：朗讀已暫停，可隨時繼續或更換聲優。';
             } else {
                 topBtn.textContent = '🔊 朗讀';
                 topBtn.classList.remove('speaking');
                 miniBar.classList.add('hidden');
                 playBtn.textContent = '▶ 開始朗讀本頁';
-                statusHint.textContent = `目前設定：「${gender === 'male' ? '男生版本' : '女生版本'}」，點擊上方按鈕開始朗讀本頁。`;
+                statusHint.textContent = provider === 'voai'
+                    ? `就緒：VoAI 真人聲優（${settings.voaiSpeaker || '請先載入聲優'} · ${settings.voaiStyle || '預設'}）`
+                    : `就緒：裝置離線語音（${gender === 'male' ? '台灣男生版本' : '台灣女生版本'}）`;
             }
         }
 
-        function splitTextToSpeechChunks(rawText) {
-            const cleaned = (rawText || '').replace(/\r/g, '\n').replace(/[ \t]+/g, ' ').trim();
-            if (!cleaned) return [];
-            const rawParts = cleaned.split(/(?<=[。！？!?；;\n])/);
-            const chunks = [];
-            let buf = '';
-            for (const part of rawParts) {
-                const s = part.replace(/\n+/g, ' ').trim();
-                if (!s) continue;
-                if ((buf + s).length > 140 && buf) {
-                    chunks.push(buf);
-                    buf = s;
-                } else {
-                    buf += (buf ? ' ' : '') + s;
+        /* 分段引擎（VoAI 適合 35~110 字完整句群以發揮自然情感；裝置語音適合短氣口） */
+        function buildProsodySegments(rawText, forVoai = false) {
+            const normalized = (rawText || '')
+                .replace(/\r/g, '\n')
+                .replace(/[ \t]+/g, ' ')
+                .replace(/\.{3,}/g, '……')
+                .trim();
+            if (!normalized) return [];
+
+            const paragraphs = normalized.split(/\n+/);
+            const segments = [];
+            const maxChunkLen = forVoai ? 110 : 36;
+            const minChunkLen = forVoai ? 24 : 8;
+
+            for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+                const para = paragraphs[pIdx].trim();
+                if (!para) continue;
+
+                const rawClauses = para.split(/(?<=[。！？!?；;：:，、……])/);
+                const merged = [];
+                let buf = '';
+
+                for (const piece of rawClauses) {
+                    const s = piece.trim();
+                    if (!s) continue;
+                    if (!buf) {
+                        buf = s;
+                    } else if ((buf + s).length <= maxChunkLen && (buf.length < minChunkLen || !/[。！？!?]$/.test(buf))) {
+                        buf += s;
+                    } else {
+                        merged.push(buf);
+                        buf = s;
+                    }
+                }
+                if (buf) merged.push(buf);
+
+                for (let cIdx = 0; cIdx < merged.length; cIdx++) {
+                    const clause = merged[cIdx];
+                    const isLastInPara = (cIdx === merged.length - 1);
+
+                    let pauseMs = forVoai ? 120 : 150;
+                    if (isLastInPara) pauseMs = forVoai ? 320 : 500;
+                    else if (/[。！？!?][」』”’）)]*$/.test(clause)) pauseMs = forVoai ? 200 : 390;
+
+                    let pitchDelta = 0.0, rateMult = 1.0;
+                    const isDialogue = /[「『“][^」』”]*[」』”]/.test(clause) || /^[「『“]/.test(clause);
+                    if (/[？?][」』”’）)]*$/.test(clause)) { pitchDelta = 0.07; rateMult = 1.02; }
+                    else if (/[！!][」』”’）)]*$/.test(clause)) { pitchDelta = 0.05; rateMult = 1.05; }
+                    else if (/……[」』”’）)]*$/.test(clause)) { pitchDelta = -0.03; rateMult = 0.88; }
+                    else if (isDialogue) { pitchDelta = 0.03; rateMult = 1.03; }
+                    else { pitchDelta = (cIdx % 2 === 0) ? 0.01 : -0.015; rateMult = isLastInPara ? 0.96 : 1.0; }
+
+                    const speakable = forVoai
+                        ? clause.trim()
+                        : clause.replace(/[「」『』（）()【】《》〈〉]/g, ' ').replace(/\s+/g, ' ').trim();
+                    if (speakable) {
+                        segments.push({ display: clause, speakable, pauseMs, pitchDelta, rateMult });
+                    }
                 }
             }
-            if (buf) chunks.push(buf);
-            return chunks;
+            return segments;
         }
 
         async function getCurrentPageSpeechText() {
@@ -3599,21 +3992,28 @@
 
         function stopTts(resetState = true) {
             ttsRunToken++;
+            if (ttsPauseTimer) { clearTimeout(ttsPauseTimer); ttsPauseTimer = null; }
+            stopVoaiAudioElement();
             if ('speechSynthesis' in window) {
                 try { window.speechSynthesis.cancel(); } catch (e) {}
             }
             if (resetState) {
                 ttsState = 'idle';
+                ttsMode = 'book';
                 ttsChunks = [];
                 ttsChunkIdx = 0;
                 syncTtsUI();
             }
         }
 
-        function speakNextChunk(myToken) {
+        async function speakNextChunk(myToken) {
             if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
             if (ttsChunkIdx >= ttsChunks.length) {
-                // 本頁朗讀完畢
+                if (ttsMode === 'sample') {
+                    stopTts(true);
+                    showToast('試聽完畢！');
+                    return;
+                }
                 if (settings.ttsAutoNext !== false) {
                     advancePageForTts(myToken);
                 } else {
@@ -3623,20 +4023,67 @@
                 return;
             }
 
-            const sentence = ttsChunks[ttsChunkIdx];
-            document.getElementById('tts-mini-text').textContent = sentence;
+            const seg = ttsChunks[ttsChunkIdx];
+            const miniTextEl = document.getElementById('tts-mini-text');
 
-            const utter = new SpeechSynthesisUtterance(sentence);
-            const resolved = resolveTtsVoiceAndPitch(settings.ttsGender || 'female');
+            /* 引擎 A：VoAI 絕好聲創真人聲優 */
+            if ((settings.ttsProvider || 'voai') === 'voai') {
+                miniTextEl.textContent = `⏳ 聲優生成中：${seg.display}`;
+                try {
+                    const audioUrl = await fetchVoaiSpeechUrl(seg.speakable);
+                    if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+
+                    // 背景預載下一段音檔，讓句與句切換幾乎零等待
+                    if (ttsChunkIdx + 1 < ttsChunks.length) {
+                        fetchVoaiSpeechUrl(ttsChunks[ttsChunkIdx + 1].speakable).catch(() => {});
+                    }
+
+                    miniTextEl.textContent = seg.display;
+                    stopVoaiAudioElement();
+                    const audio = new Audio(audioUrl);
+                    voaiAudioEl = audio;
+
+                    audio.onended = () => {
+                        if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
+                        ttsChunkIdx++;
+                        ttsPauseTimer = setTimeout(() => {
+                            ttsPauseTimer = null;
+                            speakNextChunk(myToken);
+                        }, seg.pauseMs);
+                    };
+                    audio.onerror = () => {
+                        if (myToken !== ttsRunToken) return;
+                        stopTts(true);
+                        showToast('音訊播放發生錯誤');
+                    };
+                    await audio.play();
+                } catch (err) {
+                    if (myToken !== ttsRunToken) return;
+                    stopTts(true);
+                    showToast(err.message || 'VoAI 語音呼叫失敗，請檢查 API Key 與網路');
+                }
+                return;
+            }
+
+            /* 引擎 B：裝置內建離線語音 */
+            miniTextEl.textContent = seg.display;
+            const utter = new SpeechSynthesisUtterance(seg.speakable);
+            const resolved = resolveTaiwaneseVoice(settings.ttsGender || 'female');
             if (resolved.voice) utter.voice = resolved.voice;
             utter.lang = (resolved.voice && resolved.voice.lang) ? resolved.voice.lang : 'zh-TW';
-            utter.rate = Number(settings.ttsRate || 1.0);
-            utter.pitch = resolved.pitch;
+
+            const userRate = Number(settings.ttsRate || 1.0);
+            utter.rate = Math.max(0.6, Math.min(1.8, userRate * resolved.rateScale * seg.rateMult));
+            utter.pitch = Math.max(0.75, Math.min(1.25, resolved.basePitch + seg.pitchDelta));
 
             utter.onend = () => {
                 if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
                 ttsChunkIdx++;
-                speakNextChunk(myToken);
+                const waitMs = Math.max(40, Math.round(seg.pauseMs / Math.max(0.8, userRate)));
+                ttsPauseTimer = setTimeout(() => {
+                    ttsPauseTimer = null;
+                    speakNextChunk(myToken);
+                }, waitMs);
             };
             utter.onerror = (ev) => {
                 if (myToken !== ttsRunToken) return;
@@ -3683,20 +4130,26 @@
                 if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
                 const nextText = await getCurrentPageSpeechText();
                 if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
-                const chunks = splitTextToSpeechChunks(nextText);
-                if (!chunks.length) {
-                    // 若遇到純插圖頁，自動再往下翻一頁尋找文字
+                const isVoai = (settings.ttsProvider || 'voai') === 'voai';
+                const segs = buildProsodySegments(nextText, isVoai);
+                if (!segs.length) {
                     advancePageForTts(myToken);
                     return;
                 }
-                ttsChunks = chunks;
+                ttsChunks = segs;
                 ttsChunkIdx = 0;
                 speakNextChunk(myToken);
-            }, 320);
+            }, 340);
         }
 
         async function startTtsCurrentPage(resumeFromIdx = 0) {
-            if (!('speechSynthesis' in window)) {
+            const isVoai = (settings.ttsProvider || 'voai') === 'voai';
+            if (isVoai && !(settings.voaiApiKey || '').trim()) {
+                openDrawer('tts-drawer');
+                showToast('請先在上方貼上您的 VoAI API Key 並載入聲優');
+                return;
+            }
+            if (!isVoai && !('speechSynthesis' in window)) {
                 showToast('此裝置瀏覽器不支援語音朗讀功能');
                 return;
             }
@@ -3708,14 +4161,13 @@
                 ttsState = 'speaking';
                 syncTtsUI();
                 const token = ++ttsRunToken;
-                window.speechSynthesis.cancel();
                 speakNextChunk(token);
                 return;
             }
 
             const text = await getCurrentPageSpeechText();
-            const chunks = splitTextToSpeechChunks(text);
-            if (!chunks.length) {
+            const segs = buildProsodySegments(text, isVoai);
+            if (!segs.length) {
                 if (currentBookType === 'pdf' && !settings.pdfReflow) {
                     showToast('此頁無原生文字，請先在「閱讀設定」開啟文字重排 OCR');
                 } else {
@@ -3725,8 +4177,33 @@
             }
 
             stopTts(false);
-            ttsChunks = chunks;
-            ttsChunkIdx = Math.max(0, Math.min(chunks.length - 1, resumeFromIdx));
+            ttsMode = 'book';
+            ttsChunks = segs;
+            ttsChunkIdx = Math.max(0, Math.min(segs.length - 1, resumeFromIdx));
+            ttsState = 'speaking';
+            syncTtsUI();
+            const token = ++ttsRunToken;
+            speakNextChunk(token);
+        }
+
+        function startTtsSample() {
+            const isVoai = (settings.ttsProvider || 'voai') === 'voai';
+            if (isVoai && !(settings.voaiApiKey || '').trim()) {
+                showToast('請先貼上 VoAI API Key 再試聽喔！');
+                return;
+            }
+            if (!isVoai && !('speechSynthesis' in window)) {
+                showToast('此裝置瀏覽器不支援語音朗讀功能');
+                return;
+            }
+            const actorName = isVoai
+                ? (settings.voaiSpeaker || (settings.ttsGender === 'male' ? '子墨' : '佑希'))
+                : (settings.ttsGender === 'male' ? '台灣男生' : '台灣女生');
+            const sampleText = `你好呀！我是${actorName}，現在為你示範故事朗讀。「今天的微風好舒服喔，我們一起翻開下一頁，看看故事接下來會怎麼發展吧？」`;
+            stopTts(false);
+            ttsMode = 'sample';
+            ttsChunks = buildProsodySegments(sampleText, isVoai);
+            ttsChunkIdx = 0;
             ttsState = 'speaking';
             syncTtsUI();
             const token = ++ttsRunToken;
@@ -3736,7 +4213,9 @@
         function toggleTtsPauseResume() {
             if (ttsState === 'speaking') {
                 ttsRunToken++;
-                try { window.speechSynthesis.cancel(); } catch (e) {}
+                if (ttsPauseTimer) { clearTimeout(ttsPauseTimer); ttsPauseTimer = null; }
+                stopVoaiAudioElement();
+                try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
                 ttsState = 'paused';
                 syncTtsUI();
             } else if (ttsState === 'paused') {
@@ -3945,7 +4424,6 @@
             });
         }
 
-        /* 自訂字體載入 */
         async function loadSavedCustomFonts() {
             const fonts = await dbGetAll('custom_fonts');
             const sel = document.getElementById('font-family-select');
@@ -4034,7 +4512,6 @@
             document.getElementById('shelf-dark-btn').onclick = toggleDark;
             document.getElementById('reader-dark-btn').onclick = toggleDark;
 
-            // 主題與小幫手切換
             document.querySelectorAll('#theme-swatch-grid .theme-swatch').forEach(btn => {
                 btn.onclick = () => { settings.theme = btn.dataset.theme; saveSettings(); applyThemeAndAppearance(); };
             });
@@ -4042,7 +4519,6 @@
                 btn.onclick = () => { settings.helperType = btn.dataset.helper; saveSettings(); applyThemeAndAppearance(); renderHelperWidget(true); };
             });
 
-            // 統計月份切換
             document.getElementById('stats-prev-month').onclick = () => {
                 statsMonth--; if (statsMonth < 0) { statsMonth = 11; statsYear--; } renderStatsView();
             };
@@ -4053,13 +4529,13 @@
                 const now = new Date(); statsYear = now.getFullYear(); statsMonth = now.getMonth(); statsSelectedDay = getTodayKey(now); renderStatsView();
             };
 
-            // 小幫手搜尋
             document.getElementById('helper-search-go').onclick = runHelperSearch;
             document.getElementById('helper-search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHelperSearch(); });
 
-            // 閱讀工具列（包含新增的「朗讀」按鈕）
+            // 閱讀工具列（包含獨立湖水青綠「朗讀」按鈕）
             document.getElementById('tts-btn').onclick = () => {
                 refreshTtsVoices();
+                populateVoaiSpeakerSelectors(false);
                 syncTtsUI();
                 openDrawer('tts-drawer');
             };
@@ -4072,17 +4548,91 @@
             document.getElementById('next-page-btn').onclick = goNextPage;
             document.getElementById('add-bookmark-btn').onclick = addBookmark;
 
-            // 語音朗讀控制項
+            // 朗讀引擎切換（VoAI 絕好聲創 vs 裝置內建）
+            document.querySelectorAll('#tts-provider-grid .gender-card').forEach(btn => {
+                btn.onclick = () => {
+                    stopTts(true);
+                    settings.ttsProvider = btn.dataset.ttsProvider;
+                    saveSettings();
+                    if (settings.ttsProvider === 'voai') populateVoaiSpeakerSelectors(true);
+                    else refreshTtsVoices();
+                    syncTtsUI();
+                };
+            });
+
+            // VoAI 金鑰、聲優、風格、模型與音調事件
+            document.getElementById('voai-apikey-input').onchange = (e) => {
+                settings.voaiApiKey = e.target.value.trim();
+                saveSettings();
+                if (settings.voaiApiKey) fetchVoaiSpeakers(false).then(() => syncTtsUI());
+            };
+            document.getElementById('voai-connect-btn').onclick = async () => {
+                settings.voaiApiKey = document.getElementById('voai-apikey-input').value.trim();
+                saveSettings();
+                const ok = await fetchVoaiSpeakers(false);
+                if (ok) syncTtsUI();
+            };
+            document.getElementById('voai-quota-btn').onclick = () => {
+                settings.voaiApiKey = document.getElementById('voai-apikey-input').value.trim();
+                saveSettings();
+                fetchVoaiQuota();
+            };
+            document.getElementById('voai-speaker-select').onchange = (e) => {
+                settings.voaiSpeaker = e.target.value;
+                const opt = e.target.selectedOptions && e.target.selectedOptions[0];
+                if (opt && opt.dataset.version) settings.voaiModel = opt.dataset.version;
+                saveSettings();
+                populateVoaiSpeakerSelectors(false);
+                syncTtsUI();
+                if (ttsState === 'speaking') {
+                    if (ttsMode === 'sample') startTtsSample();
+                    else startTtsCurrentPage(ttsChunkIdx);
+                }
+            };
+            document.getElementById('voai-style-select').onchange = (e) => {
+                settings.voaiStyle = e.target.value;
+                saveSettings();
+                syncTtsUI();
+                if (ttsState === 'speaking') {
+                    if (ttsMode === 'sample') startTtsSample();
+                    else startTtsCurrentPage(ttsChunkIdx);
+                }
+            };
+            document.getElementById('voai-model-select').onchange = (e) => {
+                settings.voaiModel = e.target.value;
+                saveSettings();
+                populateVoaiSpeakerSelectors(true);
+                syncTtsUI();
+                if (ttsState === 'speaking') {
+                    if (ttsMode === 'sample') startTtsSample();
+                    else startTtsCurrentPage(ttsChunkIdx);
+                }
+            };
+            document.getElementById('voai-pitch-range').oninput = (e) => {
+                settings.voaiPitch = Number(e.target.value);
+                saveSettings();
+                syncTtsUI();
+            };
+
+            // 男女生版本快捷卡片（同時連動 VoAI 聲優篩選與裝置語音）
             document.querySelectorAll('#tts-gender-grid .gender-card').forEach(btn => {
                 btn.onclick = () => {
                     settings.ttsGender = btn.dataset.ttsGender;
                     settings.ttsVoiceURI = 'auto';
                     saveSettings();
-                    refreshTtsVoices();
+                    if ((settings.ttsProvider || 'voai') === 'voai') {
+                        populateVoaiSpeakerSelectors(true);
+                    } else {
+                        refreshTtsVoices();
+                    }
                     syncTtsUI();
-                    if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+                    if (ttsState === 'speaking') {
+                        if (ttsMode === 'sample') startTtsSample();
+                        else startTtsCurrentPage(ttsChunkIdx);
+                    }
                 };
             });
+
             document.getElementById('tts-play-btn').onclick = () => {
                 if (ttsState === 'speaking' || ttsState === 'paused') {
                     toggleTtsPauseResume();
@@ -4091,6 +4641,7 @@
                     startTtsCurrentPage(0);
                 }
             };
+            document.getElementById('tts-sample-btn').onclick = startTtsSample;
             document.getElementById('tts-stop-btn').onclick = () => stopTts(true);
             document.getElementById('tts-mini-toggle').onclick = toggleTtsPauseResume;
             document.getElementById('tts-mini-stop').onclick = () => stopTts(true);
@@ -4098,7 +4649,10 @@
                 settings.ttsRate = Number(e.target.value);
                 saveSettings();
                 syncTtsUI();
-                if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+                if (ttsState === 'speaking') {
+                    if (ttsMode === 'sample') startTtsSample();
+                    else startTtsCurrentPage(ttsChunkIdx);
+                }
             };
             document.getElementById('tts-autonext-check').onchange = (e) => {
                 settings.ttsAutoNext = e.target.checked;
@@ -4107,7 +4661,11 @@
             document.getElementById('tts-voice-select').onchange = (e) => {
                 settings.ttsVoiceURI = e.target.value;
                 saveSettings();
-                if (ttsState === 'speaking') startTtsCurrentPage(ttsChunkIdx);
+                syncTtsUI();
+                if (ttsState === 'speaking') {
+                    if (ttsMode === 'sample') startTtsSample();
+                    else startTtsCurrentPage(ttsChunkIdx);
+                }
             };
 
             // PDF 專屬：文字重排控制項
@@ -4313,7 +4871,10 @@
 
             if ('speechSynthesis' in window) {
                 refreshTtsVoices();
-                window.speechSynthesis.onvoiceschanged = refreshTtsVoices;
+                window.speechSynthesis.onvoiceschanged = () => {
+                    refreshTtsVoices();
+                    syncTtsUI();
+                };
             }
         }
 
@@ -4322,12 +4883,17 @@
            ========================================================= */
         async function boot() {
             applyThemeAndAppearance();
+            populateVoaiSpeakerSelectors(false);
             syncControlsUI();
             bindEvents();
             bindHelperDragAndTap();
             await loadSavedCustomFonts();
             await loadBookshelf();
             renderHelperWidget(true);
+
+            if (settings.voaiApiKey && !voaiModelsData.length) {
+                fetchVoaiSpeakers(true).then(() => syncTtsUI());
+            }
 
             if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
