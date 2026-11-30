@@ -1209,7 +1209,7 @@
                 </label>
                 <button class="ui-btn" id="pdf-force-ocr-btn" style="font-size:12px;">🔍 強制以 OCR 重新辨識本頁</button>
                 <div style="font-size:11.5px;color:var(--muted);line-height:1.45;">
-                    原生 PDF 會直接擷取文字與圖片重排；若為掃描圖片檔，會自動啟動 OCR 辨識文字並偵測擷取插圖，依原本順序舒適編排！
+                    原生 PDF 會直接擷取文字與圖片重排；若為掃描圖片檔或舊版編碼異常，會自動啟動 OCR 辨識文字並偵測擷取插圖，依原本順序舒適編排！
                 </div>
             </div>
 
@@ -1368,6 +1368,17 @@
                 return false;
             })();
             return pdfEnginePromise;
+        }
+
+        /* 附帶 CJK CMap 字元映射表與標準字型參數，解決繁中/日韓 PDF 複合字型亂碼 */
+        function buildPdfDocumentParams(buffer) {
+            return {
+                data: buffer.slice(0),
+                cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+                cMapPacked: true,
+                standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+                useSystemFonts: true
+            };
         }
 
         let ocrEnginePromise = null;
@@ -1533,7 +1544,7 @@
         let ttsVoicesList = [];
         let ttsPauseTimer = null;
 
-        let voaiModelsData = []; // 來自 GET https://connect.voai.ai/TTS/GetSpeaker
+        let voaiModelsData = [];
         let voaiAudioEl = null;
         let voaiAudioCache = new Map();
         let voaiInflightMap = new Map();
@@ -2072,13 +2083,13 @@
                         try {
                             const ok = await ensurePdfEngine();
                             if (ok && window.pdfjsLib) {
-                                const doc = await window.pdfjsLib.getDocument({ data: blobRec.buffer.slice(0) }).promise;
+                                const doc = await window.pdfjsLib.getDocument(buildPdfDocumentParams(blobRec.buffer)).promise;
                                 let count = 0;
                                 const maxScan = Math.min(doc.numPages, 100);
                                 for (let p = 1; p <= maxScan && count < 6; p++) {
                                     const page = await doc.getPage(p);
                                     const content = await page.getTextContent();
-                                    const plain = content.items.map(it => it.str).join(' ');
+                                    const plain = content.items.map(it => it.str).join('');
                                     const idx = plain.toLowerCase().indexOf(qLower);
                                     if (idx !== -1) {
                                         const s = Math.max(0, idx - 20), e = Math.min(plain.length, idx + q.length + 30);
@@ -2338,7 +2349,7 @@
             try {
                 const ok = await ensurePdfEngine();
                 if (!ok || !window.pdfjsLib) return '';
-                const doc = await window.pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+                const doc = await window.pdfjsLib.getDocument(buildPdfDocumentParams(buffer)).promise;
                 const page = await doc.getPage(1);
                 const vp0 = page.getViewport({ scale: 1 });
                 const scale = Math.min(240 / vp0.width, 340 / vp0.height, 1.2);
@@ -2876,7 +2887,7 @@
                 return;
             }
             try {
-                pdfDoc = await window.pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+                pdfDoc = await window.pdfjsLib.getDocument(buildPdfDocumentParams(buffer)).promise;
                 const startPage = (jumpTarget && jumpTarget.pageNum) ? jumpTarget.pageNum : (currentBook.lastPageNum || 1);
                 pdfPageNum = Math.max(1, Math.min(pdfDoc.numPages, startPage));
                 const outline = await pdfDoc.getOutline().catch(() => null);
@@ -2947,9 +2958,20 @@
             return s;
         }
 
+        /* 偵測 PDF 隱藏文字層是否為舊版編碼損毀亂碼（例如 Big5 誤讀成 Latin-1 或取代字元） */
+        function isPdfTextGarbled(text) {
+            const compact = (text || '').replace(/\s+/g, '');
+            if (!compact) return true;
+            const badChars = (compact.match(/[\uFFFD\uE000-\uF8FF\u0080-\u00FF]/g) || []).length;
+            if (badChars / compact.length > 0.10) return true;
+            const validChars = (compact.match(/[\u4e00-\u9fff\u3400-\u4dbfA-Za-z0-9，。！？、；：「」『』（）《》〈〉—…．·\-+*/=%.,!?()[\]:;"']/g) || []).length;
+            return (validChars / compact.length) < 0.45;
+        }
+
+        /* 智慧雙向 PDF 文字段落擷取（自動辨識橫排與直排由右至左書頁） */
         function extractNativePdfParagraphs(textContent, viewport) {
             const items = (textContent && textContent.items) || [];
-            const linesMap = [];
+            const rawGlyphs = [];
             for (const it of items) {
                 const str = (it.str || '');
                 if (!str.trim()) continue;
@@ -2957,12 +2979,76 @@
                 const x = tx[4];
                 const y = tx[5];
                 const h = Math.max(8, Math.hypot(tx[2], tx[3]) || 14);
-                let targetLine = linesMap.find(l => Math.abs(l.y - y) < Math.max(6, h * 0.55));
+                rawGlyphs.push({ x, y, h, str });
+            }
+            if (!rawGlyphs.length) return [];
+
+            // 判斷版面主要閱讀流向：直排（同 x 垂直向下）vs 橫排（同 y 水平向右）
+            let vertPairs = 0, horizPairs = 0;
+            for (let i = 0; i < rawGlyphs.length - 1; i++) {
+                const a = rawGlyphs[i], b = rawGlyphs[i + 1];
+                const dx = Math.abs(b.x - a.x);
+                const dy = Math.abs(b.y - a.y);
+                const unit = Math.max(10, a.h);
+                if (dx < unit * 0.65 && dy > unit * 0.35 && dy < unit * 2.4) vertPairs++;
+                else if (dy < unit * 0.65 && dx > unit * 0.35 && dx < unit * 2.8) horizPairs++;
+            }
+
+            const isVerticalPage = vertPairs > horizPairs * 1.15 && vertPairs >= 6;
+
+            if (isVerticalPage) {
+                // 直排中文書頁：依 X 座標分直行，行內由上往下（Y 遞增），直行由右往左（X 遞減）
+                const colsMap = [];
+                for (const g of rawGlyphs) {
+                    let targetCol = colsMap.find(c => Math.abs(c.x - g.x) < Math.max(7, g.h * 0.62));
+                    if (!targetCol) {
+                        targetCol = { x: g.x, h: g.h, parts: [] };
+                        colsMap.push(targetCol);
+                    }
+                    targetCol.parts.push({ y: g.y, str: g.str });
+                }
+                colsMap.sort((a, b) => b.x - a.x); // 右欄優先
+                const sortedCols = colsMap.map(c => {
+                    c.parts.sort((a, b) => a.y - b.y);
+                    return {
+                        x: c.x,
+                        topY: c.parts[0] ? c.parts[0].y : 0,
+                        h: c.h,
+                        text: cleanCjkSpaces(c.parts.map(p => p.str).join(''))
+                    };
+                }).filter(c => c.text && c.text.length >= 2);
+
+                const blocks = [];
+                let curPara = null;
+                for (let i = 0; i < sortedCols.length; i++) {
+                    const col = sortedCols[i];
+                    if (!curPara) {
+                        curPara = { type: 'text', y: i * 40, lastX: col.x, h: col.h, text: col.text };
+                    } else {
+                        const dx = curPara.lastX - col.x;
+                        const endsSentence = /[。！？!?…」』】]$/.test(curPara.text);
+                        if (dx > curPara.h * 1.85 || endsSentence) {
+                            blocks.push({ type: 'text', y: curPara.y, text: curPara.text });
+                            curPara = { type: 'text', y: i * 40, lastX: col.x, h: col.h, text: col.text };
+                        } else {
+                            curPara.text += col.text;
+                            curPara.lastX = col.x;
+                        }
+                    }
+                }
+                if (curPara) blocks.push({ type: 'text', y: curPara.y, text: curPara.text });
+                return blocks;
+            }
+
+            // 橫排書頁：依 Y 座標分橫列，列內由左往右（X 遞增），列由上往下（Y 遞增）
+            const linesMap = [];
+            for (const g of rawGlyphs) {
+                let targetLine = linesMap.find(l => Math.abs(l.y - g.y) < Math.max(6, g.h * 0.55));
                 if (!targetLine) {
-                    targetLine = { y, h, parts: [] };
+                    targetLine = { y: g.y, h: g.h, parts: [] };
                     linesMap.push(targetLine);
                 }
-                targetLine.parts.push({ x, str });
+                targetLine.parts.push({ x: g.x, str: g.str });
             }
             linesMap.sort((a, b) => a.y - b.y);
             const sortedLines = linesMap.map(l => {
@@ -3188,8 +3274,9 @@
                 if (!forceOcr) {
                     const textContent = await page.getTextContent();
                     const nativeBlocks = extractNativePdfParagraphs(textContent, vp);
-                    const totalChars = nativeBlocks.reduce((acc, b) => acc + b.text.replace(/\s+/g, '').length, 0);
-                    if (totalChars >= 25) {
+                    const combinedText = nativeBlocks.map(b => b.text).join('');
+                    const totalChars = combinedText.replace(/\s+/g, '').length;
+                    if (totalChars >= 25 && !isPdfTextGarbled(combinedText)) {
                         blocks = nativeBlocks.slice();
                         if (withImages) {
                             const imgBoxes = await extractNativePdfImageBoxes(page, vp);
@@ -3533,7 +3620,6 @@
             }
         }
 
-        /* 連線 VoAI ConnectAPI 取得最新聲優列表 */
         async function fetchVoaiSpeakers(silent = false) {
             const apiKey = (settings.voaiApiKey || '').trim();
             if (!apiKey) {
@@ -3592,7 +3678,6 @@
             const wantFemale = (settings.ttsGender || 'female') === 'female';
             const preferredModel = settings.voaiModel || 'Neo';
 
-            // 依模型收集所有聲優，優先顯示目前選定模型的聲優
             const allSpeakers = [];
             for (const m of voaiModelsData) {
                 const ver = (m.info && m.info.version) || 'Neo';
@@ -3611,7 +3696,6 @@
                 }
             }
 
-            // 優先符合目前模型，若該模型無該性別聲優則放寬至全部模型
             let genderMatched = allSpeakers.filter(s => s.gender === (wantFemale ? 'female' : 'male'));
             if (!genderMatched.length) genderMatched = allSpeakers;
 
@@ -3638,7 +3722,6 @@
                 return;
             }
 
-            // 更新可用模型選單
             const availableVersions = Array.from(new Set(voaiModelsData.map(m => m.info && m.info.version).filter(Boolean)));
             if (availableVersions.length) {
                 const verDesc = {
@@ -3685,7 +3768,6 @@
             }
         }
 
-        /* 向 VoAI 取得單段語音 Blob URL（含快取與背景預載去重） */
         async function fetchVoaiSpeechUrl(text) {
             const apiKey = (settings.voaiApiKey || '').trim();
             if (!apiKey) throw new Error('尚未設定 VoAI API Key');
@@ -3731,7 +3813,6 @@
                 const blob = await res.blob();
                 const objUrl = URL.createObjectURL(blob);
                 voaiAudioCache.set(cacheKey, objUrl);
-                // 最多快取 60 段音訊避免記憶體過高
                 if (voaiAudioCache.size > 60) {
                     const oldest = voaiAudioCache.keys().next().value;
                     try { URL.revokeObjectURL(voaiAudioCache.get(oldest)); } catch (e) {}
@@ -3748,7 +3829,6 @@
             }
         }
 
-        /* 裝置內建離線語音輔助 */
         function isTaiwanVoice(v) {
             const lang = (v.lang || '').toLowerCase();
             const name = (v.name || '').toLowerCase();
@@ -3883,7 +3963,6 @@
             }
         }
 
-        /* 分段引擎（VoAI 適合 35~110 字完整句群以發揮自然情感；裝置語音適合短氣口） */
         function buildProsodySegments(rawText, forVoai = false) {
             const normalized = (rawText || '')
                 .replace(/\r/g, '\n')
@@ -3984,7 +4063,9 @@
                     const vp = page.getViewport({ scale: 1 });
                     const tc = await page.getTextContent();
                     const blocks = extractNativePdfParagraphs(tc, vp);
-                    return convertZhText(blocks.map(b => b.text).join('\n'));
+                    const txt = blocks.map(b => b.text).join('\n');
+                    if (isPdfTextGarbled(txt)) return '';
+                    return convertZhText(txt);
                 } catch (e) { return ''; }
             }
             return '';
@@ -4026,14 +4107,12 @@
             const seg = ttsChunks[ttsChunkIdx];
             const miniTextEl = document.getElementById('tts-mini-text');
 
-            /* 引擎 A：VoAI 絕好聲創真人聲優 */
             if ((settings.ttsProvider || 'voai') === 'voai') {
                 miniTextEl.textContent = `⏳ 聲優生成中：${seg.display}`;
                 try {
                     const audioUrl = await fetchVoaiSpeechUrl(seg.speakable);
                     if (myToken !== ttsRunToken || ttsState !== 'speaking') return;
 
-                    // 背景預載下一段音檔，讓句與句切換幾乎零等待
                     if (ttsChunkIdx + 1 < ttsChunks.length) {
                         fetchVoaiSpeechUrl(ttsChunks[ttsChunkIdx + 1].speakable).catch(() => {});
                     }
@@ -4065,7 +4144,6 @@
                 return;
             }
 
-            /* 引擎 B：裝置內建離線語音 */
             miniTextEl.textContent = seg.display;
             const utter = new SpeechSynthesisUtterance(seg.speakable);
             const resolved = resolveTaiwaneseVoice(settings.ttsGender || 'female');
@@ -4169,7 +4247,7 @@
             const segs = buildProsodySegments(text, isVoai);
             if (!segs.length) {
                 if (currentBookType === 'pdf' && !settings.pdfReflow) {
-                    showToast('此頁無原生文字，請先在「閱讀設定」開啟文字重排 OCR');
+                    showToast('此頁無可讀文字，請先在「閱讀設定」開啟文字重排 OCR');
                 } else {
                     showToast('目前頁面沒有可朗讀的文字');
                 }
@@ -4614,7 +4692,7 @@
                 syncTtsUI();
             };
 
-            // 男女生版本快捷卡片（同時連動 VoAI 聲優篩選與裝置語音）
+            // 男女生版本快捷卡片
             document.querySelectorAll('#tts-gender-grid .gender-card').forEach(btn => {
                 btn.onclick = () => {
                     settings.ttsGender = btn.dataset.ttsGender;
