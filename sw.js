@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eink-reader-offline-v50';
+const CACHE_NAME = 'eink-reader-offline-v51';
 
 const CORE_ASSETS = [
   './',
@@ -23,7 +23,7 @@ self.addEventListener('install', (event) => {
       await Promise.all(
         allAssets.map(async (url) => {
           try {
-            const res = await fetch(url);
+            const res = await fetch(url, { cache: 'no-cache' });
             const ctype = (res.headers.get('content-type') || '').toLowerCase();
             if (res.ok && (!url.endsWith('.js') || !ctype.includes('text/html'))) {
               await cache.put(url, res);
@@ -53,25 +53,47 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
 
+  const isHtmlNav =
+    event.request.mode === 'navigate' ||
+    reqUrl.pathname.endsWith('/') ||
+    reqUrl.pathname.endsWith('/index.html');
+
+  // 主頁面採「網路優先、離線備援」，確保 GitHub 更新能即時生效，斷網仍可正常開啟
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('./index.html', clone).catch(() => {});
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // 靜態引擎與資源採「快取優先、網路補齊」
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;
       return fetch(event.request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, clone).catch(() => {});
-            });
+            const ctype = (networkResponse.headers.get('content-type') || '').toLowerCase();
+            if (!reqUrl.pathname.endsWith('.js') || !ctype.includes('text/html')) {
+              const clone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put(event.request, clone).catch(() => {});
+              });
+            }
           }
           return networkResponse;
         })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          return new Response('', { status: 404, statusText: 'Not Found' });
-        });
+        .catch(() => new Response('', { status: 404, statusText: 'Not Found' }));
     })
   );
 });

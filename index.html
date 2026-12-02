@@ -512,6 +512,9 @@
             width: 100%; height: 100%; overflow: hidden;
             display: flex; align-items: center; justify-content: center;
         }
+        #epub-viewer .epub-container {
+            flex-shrink: 0;
+        }
         #txt-viewer {
             white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word;
             user-select: text; -webkit-user-select: text;
@@ -1483,7 +1486,7 @@
         let lastLayoutW = 0, lastLayoutH = 0;
 
         // 各格式閱讀狀態
-        let epubBook = null, epubRendition = null, epubLocationsReady = false;
+        let epubBook = null, epubRendition = null, epubLocationsReady = false, lastEpubDirection = null;
         let txtFullText = '', txtPages = [], txtPageIdx = 0, txtToc = [];
         let pdfDoc = null, pdfPageNum = 1, pdfTotalPages = 1, pdfRendering = false;
         const pdfReflowCache = new Map();
@@ -1830,10 +1833,6 @@
 
         function saveStatsData(data) {
             safeStorageSet('eink_reading_stats_v40', JSON.stringify(data));
-        }
-
-        function saveStatsData(data) {
-            localStorage.setItem('eink_reading_stats_v40', JSON.stringify(data));
         }
 
         function recordReadingMinute() {
@@ -2310,6 +2309,17 @@
         /* ---------------------------------------------------------
            F1. EPUB 引擎（修復直排往下溢位、標點亂跳與逐頁翻頁）
            --------------------------------------------------------- */
+        function expandEpubViews() {
+            if (!epubRendition || !epubRendition.manager || !epubRendition.manager.views) return;
+            try {
+                epubRendition.manager.views.forEach((view) => {
+                    if (view && typeof view.expand === 'function') {
+                        view.expand();
+                    }
+                });
+            } catch (e) {}
+        }
+
         async function openEpubBook(book, jumpTarget) {
             try { await ensureEpubEngineLoaded(); } catch (e) {}
             if (!window.ePub) return showToast('❌ 無法載入 EPUB 引擎，請確認網路連線或 libs/epub.min.js');
@@ -2321,6 +2331,9 @@
             await epubBook.ready;
 
             const box = layoutViewportFrame();
+            const targetDir = settings.direction === 'vertical' ? 'rtl' : 'ltr';
+            lastEpubDirection = settings.direction;
+
             epubRendition = epubBook.renderTo('epub-viewer', {
                 width: box.width,
                 height: box.height,
@@ -2328,8 +2341,13 @@
                 manager: 'default',
                 spread: 'none',
                 minSpreadWidth: 99999,
+                defaultDirection: targetDir,
                 allowScriptedContent: false
             });
+
+            if (typeof epubRendition.direction === 'function') {
+                epubRendition.direction(targetDir);
+            }
 
             applyEpubTheme();
 
@@ -2339,6 +2357,16 @@
                 applySavedHighlightsToDoc(contents.document);
                 bindSelectionListener(contents.document, contents.window);
                 bindIframeSwipe(contents.document);
+                requestAnimationFrame(() => expandEpubViews());
+                if (contents.document.fonts && contents.document.fonts.ready) {
+                    contents.document.fonts.ready.then(() => {
+                        setTimeout(() => expandEpubViews(), 60);
+                    }).catch(() => {});
+                }
+            });
+
+            epubRendition.on('rendered', () => {
+                setTimeout(() => expandEpubViews(), 60);
             });
 
             epubRendition.on('relocated', (loc) => {
@@ -2482,6 +2510,10 @@
             const box = layoutViewportFrame();
             const isVert = settings.direction === 'vertical';
 
+            if (typeof epubRendition.direction === 'function') {
+                epubRendition.direction(isVert ? 'rtl' : 'ltr');
+            }
+
             const rules = {
                 'html': {
                     'color': `${textColor} !important`,
@@ -2515,7 +2547,19 @@
                     'font-variant-east-asian': isVert ? 'full-width !important' : 'normal !important',
                     'hanging-punctuation': 'none !important',
                     'margin': '0 !important',
-                    'padding': '0 !important'
+                    'padding-top': '0 !important',
+                    'padding-bottom': '0 !important',
+                    'box-sizing': 'border-box !important',
+                    'height': `${box.height}px !important`,
+                    'overflow': 'visible !important',
+                    ...(isVert ? {
+                        'column-width': 'auto !important',
+                        '-webkit-column-width': 'auto !important',
+                        'column-count': 'auto !important',
+                        'width': 'auto !important'
+                    } : {
+                        'column-fill': 'auto !important'
+                    })
                 },
                 'p, span, div, li, blockquote, font, h1, h2, h3, h4, h5, h6': {
                     'color': `${textColor} !important`,
@@ -4453,11 +4497,18 @@
                 if (!currentBook) return;
                 if (currentBook.format === 'epub' && epubRendition) {
                     const box = layoutViewportFrame();
+                    const dirChanged = lastEpubDirection !== settings.direction;
+                    lastEpubDirection = settings.direction;
                     if (reapplyTheme) applyEpubTheme();
                     epubRendition.resize(box.width, box.height);
-                    epubRendition.getContents().forEach(c => {
-                        if (c && c.document) sanitizeEpubDocument(c.document);
-                    });
+                    if (dirChanged) {
+                        await epubRendition.display(currentBook.location || undefined);
+                    } else {
+                        epubRendition.getContents().forEach(c => {
+                            if (c && c.document) sanitizeEpubDocument(c.document);
+                        });
+                        setTimeout(() => expandEpubViews(), 80);
+                    }
                 } else if (currentBook.format === 'pdf') {
                     await renderPdfPage(pdfPageNum);
                 } else if (currentBook.format === 'cbz' || currentBook.format === 'zip') {
@@ -4728,7 +4779,9 @@
             renderCuteHelper();
 
             if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                navigator.serviceWorker.register('./sw.js').then((reg) => {
+                    if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+                }).catch(() => {});
             }
         });
     </script>
