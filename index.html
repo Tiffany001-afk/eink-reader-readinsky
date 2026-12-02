@@ -695,6 +695,107 @@
         mark.user-hl.blue { background: #B3DCF7; }
         mark.user-hl.purple { background: #D4C2F7; }
 
+        /* ================= 反白選取懸浮功能列（字典 ＋ 六色畫線） ================= */
+        #selection-popover {
+            position: fixed; z-index: 45;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--accent-strong);
+            border-radius: 999px;
+            padding: 5px 10px;
+            box-shadow: var(--shadow);
+            display: flex; align-items: center; gap: 7px;
+            max-width: calc(100vw - 16px);
+            user-select: none; -webkit-user-select: none;
+        }
+        .pop-dict-btn {
+            appearance: none; -webkit-appearance: none;
+            background: var(--accent-strong); color: #FFFFFF;
+            border: none; border-radius: 999px;
+            padding: 5px 11px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+            white-space: nowrap; flex-shrink: 0;
+        }
+        .pop-dict-btn:active { transform: scale(0.96); }
+        .pop-divider {
+            width: 1px; height: 20px; background: var(--border-color); flex-shrink: 0;
+        }
+        .pop-hl-group {
+            display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+        }
+        #selection-popover .hl-dot {
+            width: 24px; height: 24px;
+            border: 1.5px solid rgba(0, 0, 0, 0.16);
+            transition: transform 0.12s;
+        }
+        #selection-popover .hl-dot:hover,
+        #selection-popover .hl-dot:active {
+            transform: scale(1.16);
+            border-color: var(--text-main);
+        }
+
+        /* 離線英日字典彈窗樣式 */
+        .dict-tabs {
+            display: flex; gap: 6px; flex-wrap: wrap;
+        }
+        .dict-entry-card {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 10px; padding: 10px 12px;
+            display: flex; flex-direction: column; gap: 5px;
+        }
+        .dict-entry-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .dict-word-main {
+            font-size: 17px; font-weight: 800; color: var(--text-main);
+            display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+        }
+        .dict-reading {
+            font-size: 13px; font-weight: 700; color: var(--accent-strong);
+        }
+        .dict-lang-tag {
+            font-size: 10.5px; font-weight: 800;
+            padding: 2px 7px; border-radius: 999px;
+            background: var(--accent-soft); color: var(--accent-strong);
+            white-space: nowrap;
+        }
+        .dict-meaning {
+            font-size: 14px; line-height: 1.55; color: var(--text-main);
+        }
+        .dict-lemma-note {
+            font-size: 11.5px; color: var(--muted); font-weight: 600;
+        }
+        .dict-sub-block {
+            margin-top: 4px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            font-size: 12.5px;
+            line-height: 1.55;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .dict-sub-title {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--accent-strong);
+        }
+        .dict-ex-zh {
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .dict-mini-speak {
+            appearance: none; -webkit-appearance: none;
+            background: var(--btn-bg); color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 999px; padding: 2px 8px;
+            font-size: 11.5px; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 3px;
+        }
+        .dict-mini-speak:hover { border-color: var(--accent-strong); background: var(--btn-hover); }
+
         /* ================= 書架小幫手 ================= */
         #helper-widget {
             position: fixed; z-index: 30;
@@ -799,6 +900,7 @@
     <input type="file" id="file-input" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;">
     <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;">
     <input type="file" id="bg-file-input" accept="image/*" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;">
+    <input type="file" id="dict-file-input" accept=".json,.txt,.tsv,.csv" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;">
 
     <!-- ================= 1. 書架視圖 ================= -->
     <section id="bookshelf-view" class="app-view">
@@ -930,6 +1032,20 @@
         <div class="helper-avatar" id="helper-avatar"></div>
     </div>
     <div id="helper-bubble" class="hidden"></div>
+
+    <!-- 反白文字懸浮工具列（字典 ＋ 六色螢光畫線） -->
+    <div id="selection-popover" class="hidden" role="toolbar" aria-label="反白文字功能列">
+        <button type="button" class="pop-dict-btn" id="pop-dict-btn">📖 字典</button>
+        <div class="pop-divider"></div>
+        <div class="pop-hl-group" id="pop-hl-colors" title="螢光畫線註記">
+            <button type="button" class="hl-dot hl-pink" data-color="pink" title="粉紅畫線"></button>
+            <button type="button" class="hl-dot hl-yellow" data-color="yellow" title="黃色畫線"></button>
+            <button type="button" class="hl-dot hl-orange" data-color="orange" title="橘色畫線"></button>
+            <button type="button" class="hl-dot hl-green" data-color="green" title="綠色畫線"></button>
+            <button type="button" class="hl-dot hl-blue" data-color="blue" title="藍色畫線"></button>
+            <button type="button" class="hl-dot hl-purple" data-color="purple" title="紫色畫線"></button>
+        </div>
+    </div>
 
     <!-- ================= 遮罩與抽屜 / 彈窗 ================= -->
     <div id="backdrop" class="backdrop hidden"></div>
@@ -1305,6 +1421,34 @@
         </div>
     </div>
 
+    <!-- 離線英漢 / 日漢 / 漢英 / 漢日四向字典彈窗 -->
+    <div id="dict-modal" class="modal hidden">
+        <div class="modal-header">
+            <span>📖 離線四向雙語字典（英 · 日 · 漢）</span>
+            <button class="ui-btn" data-close-drawer>關閉</button>
+        </div>
+        <div class="modal-body">
+            <div style="display:flex;gap:6px;width:100%;">
+                <input type="search" id="dict-query-input" class="setting-input" style="flex:1;min-width:0;" placeholder="輸入中文、英文單字或日文漢字／假名...">
+                <button class="ui-btn primary" id="dict-search-btn">查詢</button>
+                <button class="ui-btn icon-only" id="dict-speak-btn" title="單字發音">🔊</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div class="dict-tabs" id="dict-lang-tabs">
+                    <button type="button" class="ui-btn active" data-dict-lang="auto" style="padding:4px 9px;font-size:12px;">自動偵測</button>
+                    <button type="button" class="ui-btn" data-dict-lang="en" style="padding:4px 9px;font-size:12px;">🇬🇧 英漢</button>
+                    <button type="button" class="ui-btn" data-dict-lang="ja" style="padding:4px 9px;font-size:12px;">🇯🇵 日漢</button>
+                    <button type="button" class="ui-btn" data-dict-lang="zh-en" style="padding:4px 9px;font-size:12px;">漢→英</button>
+                    <button type="button" class="ui-btn" data-dict-lang="zh-ja" style="padding:4px 9px;font-size:12px;">漢→日</button>
+                </div>
+                <button type="button" class="ui-btn" id="dict-import-btn" style="padding:4px 9px;font-size:11.5px;">＋ 匯入擴充詞庫</button>
+            </div>
+            <div id="dict-results-box" style="display:flex;flex-direction:column;gap:8px;min-height:110px;">
+                <div style="font-size:13px;color:var(--muted);text-align:center;padding:22px 0;">在內文反白中文、英文或日文，或於上方輸入字詞即可離線查詢字義、文法與例句！</div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast"></div>
 
     <script>
@@ -1450,13 +1594,14 @@
         function openDB() {
             if (dbInstance) return Promise.resolve(dbInstance);
             return new Promise((resolve, reject) => {
-                const req = indexedDB.open(DB_NAME, DB_VER);
+                const req = indexedDB.open(DB_NAME, 2);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains('books_meta')) db.createObjectStore('books_meta', { keyPath: 'id' });
                     if (!db.objectStoreNames.contains('books_blob')) db.createObjectStore('books_blob', { keyPath: 'id' });
                     if (!db.objectStoreNames.contains('book_notes')) db.createObjectStore('book_notes', { keyPath: 'bookId' });
                     if (!db.objectStoreNames.contains('custom_fonts')) db.createObjectStore('custom_fonts', { keyPath: 'name' });
+                    if (!db.objectStoreNames.contains('custom_dicts')) db.createObjectStore('custom_dicts', { keyPath: 'id' });
                 };
                 req.onsuccess = () => { dbInstance = req.result; resolve(dbInstance); };
                 req.onerror = () => reject(req.error);
@@ -2482,6 +2627,7 @@
         }
 
         function cleanupCurrentReader() {
+            hideSelectionPopover();
             stopTts(true);
             clearVoaiAudioCache();
             if (epubRendition) { try { epubRendition.destroy(); } catch (e) {} epubRendition = null; }
@@ -2743,6 +2889,7 @@
                 epubRendition.hooks.content.register(async (contents) => {
                     sanitizeEpubDocument(contents.document);
                     await hydrateAndFitEpubImages(contents);
+                    bindEpubIframeSelectionPopover(contents);
                 });
 
                 epubRendition.on('rendered', () => {
@@ -2755,11 +2902,12 @@
                     if (text) {
                         pendingSelection = { text, cfi: cfiRange };
                         updateSelectionBadge();
-                        showToast('已選取文字，點擊上方「畫線註記」上色');
+                        positionPopoverFromIframeSelection(contents);
                     }
                 });
 
                 epubRendition.on('relocated', (loc) => {
+                    hideSelectionPopover();
                     epubTurning = false;
                     if (!loc || !loc.start) return;
                     const disp = loc.start.displayed || { page: 1, total: 1 };
@@ -3381,6 +3529,21 @@
             reflowEl.innerHTML = html;
             reflowEl.scrollTop = 0;
             reflowEl.scrollLeft = 0;
+
+            getBookNotes().then(notes => {
+                const pageHls = notes.highlights.filter(h => h.pdfPage === pdfPageNum && h.text);
+                if (!pageHls.length) return;
+                reflowEl.querySelectorAll('.reflow-para').forEach(p => {
+                    let pHtml = p.innerHTML;
+                    pageHls.forEach(h => {
+                        const esc = escapeHtml(h.text);
+                        if (esc && pHtml.includes(esc)) {
+                            pHtml = pHtml.replace(esc, `<mark class="user-hl ${h.color}">${esc}</mark>`);
+                        }
+                    });
+                    p.innerHTML = pHtml;
+                });
+            }).catch(() => {});
         }
 
         function renderPdfToc(outline) {
@@ -4318,6 +4481,7 @@
 
         function goNextPage() {
             if (!currentBook) return;
+            hideSelectionPopover();
             stopTts(true);
             playPageFx('next');
             if (currentBookType === 'epub') turnEpubPageSafely('next');
@@ -4333,6 +4497,7 @@
 
         function goPrevPage() {
             if (!currentBook) return;
+            hideSelectionPopover();
             stopTts(true);
             playPageFx('prev');
             if (currentBookType === 'epub') turnEpubPageSafely('prev');
@@ -4407,8 +4572,11 @@
             await saveBookNotes(notes);
             if (currentBookType === 'epub') applyEpubSavedHighlights();
             else if (isTextFormat(currentBookType)) renderTxtPage();
+            else if (currentBookType === 'pdf' && settings.pdfReflow) renderPdfPage(false);
+            clearAllTextSelections();
             pendingSelection = null;
             updateSelectionBadge();
+            hideSelectionPopover();
             renderHighlightsList();
             showToast('已加入畫線註記');
         }
@@ -4438,6 +4606,7 @@
                     if (currentBookType === 'epub' && h.cfi && epubRendition) {
                         try { epubRendition.annotations.remove(h.cfi, 'highlight'); } catch (err) {}
                     } else if (isTextFormat(currentBookType)) renderTxtPage();
+                    else if (currentBookType === 'pdf' && settings.pdfReflow) renderPdfPage(false);
                     renderHighlightsList();
                 };
                 card.onclick = () => {
@@ -4522,9 +4691,3840 @@
         }
 
         /* =========================================================
+           16.5 反白文字懸浮列 ＋ 離線英漢／日漢雙語字典引擎
+           ========================================================= */
+        function hideSelectionPopover() {
+            const pop = document.getElementById('selection-popover');
+            if (pop) pop.classList.add('hidden');
+        }
+
+        function clearAllTextSelections() {
+            try {
+                const s = window.getSelection();
+                if (s) s.removeAllRanges();
+            } catch (e) {}
+            try {
+                const iframe = document.querySelector('#epub-viewer iframe');
+                if (iframe && iframe.contentWindow) {
+                    const isel = iframe.contentWindow.getSelection();
+                    if (isel) isel.removeAllRanges();
+                }
+            } catch (e) {}
+        }
+
+        function showSelectionPopoverForRect(rect) {
+            const pop = document.getElementById('selection-popover');
+            if (!pop || !rect || (rect.width === 0 && rect.height === 0)) {
+                hideSelectionPopover();
+                return;
+            }
+            pop.classList.remove('hidden');
+            const pw = pop.offsetWidth || 276;
+            const ph = pop.offsetHeight || 42;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+
+            let left = rect.left + rect.width / 2 - pw / 2;
+            left = Math.max(8, Math.min(vw - pw - 8, left));
+
+            let top = rect.top - ph - 10;
+            if (top < 54) {
+                top = rect.bottom + 10;
+            }
+            if (top + ph > vh - 54) {
+                top = Math.max(58, Math.min(vh - ph - 58, rect.top + 8));
+            }
+            pop.style.left = Math.round(left) + 'px';
+            pop.style.top = Math.round(top) + 'px';
+        }
+
+        function positionPopoverFromMainSelection() {
+            if (document.getElementById('reader-view').classList.contains('hidden')) return;
+            if (!isTextFormat(currentBookType) && !(currentBookType === 'pdf' && settings.pdfReflow)) return;
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) {
+                hideSelectionPopover();
+                return;
+            }
+            const text = sel.toString().trim();
+            if (!text) {
+                hideSelectionPopover();
+                return;
+            }
+            pendingSelection = {
+                text,
+                pageIdx: isTextFormat(currentBookType) ? txtPageIdx : null,
+                pdfPage: currentBookType === 'pdf' ? pdfPageNum : null
+            };
+            updateSelectionBadge();
+            const rect = sel.getRangeAt(0).getBoundingClientRect();
+            showSelectionPopoverForRect(rect);
+        }
+
+        function positionPopoverFromIframeSelection(contents) {
+            if (!contents || !contents.window) return;
+            const sel = contents.window.getSelection();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) {
+                hideSelectionPopover();
+                return;
+            }
+            const text = sel.toString().trim();
+            if (!text) {
+                hideSelectionPopover();
+                return;
+            }
+            const range = sel.getRangeAt(0);
+            let cfi = pendingSelection && pendingSelection.cfi ? pendingSelection.cfi : null;
+            try {
+                if (typeof contents.cfiFromRange === 'function') {
+                    cfi = contents.cfiFromRange(range);
+                }
+            } catch (e) {}
+            pendingSelection = { text, cfi };
+            updateSelectionBadge();
+
+            const rRect = range.getBoundingClientRect();
+            const iframe = document.querySelector('#epub-viewer iframe');
+            if (!iframe) return;
+            const fRect = iframe.getBoundingClientRect();
+            showSelectionPopoverForRect({
+                left: fRect.left + rRect.left,
+                top: fRect.top + rRect.top,
+                right: fRect.left + rRect.right,
+                bottom: fRect.top + rRect.bottom,
+                width: rRect.width,
+                height: rRect.height
+            });
+        }
+
+        function bindEpubIframeSelectionPopover(contents) {
+            if (!contents || !contents.document) return;
+            const syncIframeSel = () => setTimeout(() => positionPopoverFromIframeSelection(contents), 25);
+            contents.document.addEventListener('mouseup', syncIframeSel);
+            contents.document.addEventListener('touchend', syncIframeSel);
+            contents.document.addEventListener('selectionchange', () => {
+                const s = contents.window.getSelection();
+                if (!s || s.isCollapsed || !s.toString().trim()) hideSelectionPopover();
+                else syncIframeSel();
+            });
+        }
+
+        /* 離線英漢與日漢核心字典資料（採用延遲索引建構，啟動零負擔、查詢毫秒級） */
+        const EN_DICT_RAW = `
+abandon|v. 放棄；遺棄；拋棄
+ability|n. 能力；才能
+able|adj. 能夠的；有能力的
+about|prep. 關於；大約 adv. 大約
+above|prep./adv. 在…上方；超過
+abroad|adv. 在國外；到國外
+absence|n. 缺席；缺乏
+absent|adj. 缺席的；心不在焉的
+absolute|adj. 絕對的；完全的
+absorb|v. 吸收；使全神貫注
+abstract|adj. 抽象的 n. 摘要
+absurd|adj. 荒謬的；可笑的
+abuse|v./n. 濫用；虐待
+academic|adj. 學術的；學院的
+accept|v. 接受；同意
+access|n. 通道；使用權 v. 存取
+accident|n. 意外；事故
+accompany|v. 陪伴；伴隨
+accomplish|v. 完成；實現
+accord|n./v. 一致；符合
+account|n. 帳戶；敘述 v. 說明
+accurate|adj. 準確的；精確的
+accuse|v. 指控；控告
+achieve|v. 達成；獲得
+acknowledge|v. 承認；致謝
+acquire|v. 獲得；習得
+across|prep./adv. 橫過；在對面
+act|v. 行動；表演 n. 行為；法令
+action|n. 行動；動作；情節
+active|adj. 活躍的；積極的
+actor|n. 演員；行動者
+actual|adj. 實際的；真實的
+adapt|v. 適應；改編
+add|v. 增加；補充說
+addition|n. 增加；加法
+address|n. 地址；演說 v. 處理；致詞
+adequate|adj. 足夠的；適當的
+adjust|v. 調整；適應
+admire|v. 欽佩；讚賞
+admit|v. 承認；准許進入
+adopt|v. 採用；收養
+adult|n. 成年人 adj. 成年的
+advance|v./n. 前進；提前
+advantage|n. 優勢；利益
+adventure|n. 冒險；奇遇
+advice|n. 忠告；建議
+advise|v. 勸告；建議
+affair|n. 事件；事務；緋聞
+affect|v. 影響；感動
+afford|v. 負擔得起；提供
+afraid|adj. 害怕的；擔心的
+after|prep./conj. 在…之後
+afternoon|n. 下午
+again|adv. 再次；又
+against|prep. 反對；靠著；違背
+age|n. 年齡；時代 v. 變老
+agency|n. 代理處；機構
+agent|n. 代理人；特工
+ago|adv. 以前
+agree|v. 同意；贊成
+agreement|n. 協議；同意
+ahead|adv. 在前面；提前
+aid|n./v. 援助；幫助
+aim|n. 目標 v. 瞄準；旨在
+air|n. 空氣；神態 v. 通風
+alarm|n. 警報；驚慌 v. 使驚恐
+alibi|n. 不在場證明；托詞
+alien|adj. 外國的；外星的 n. 外星人
+alive|adj. 活著的；有生氣的
+all|adj./pron. 全部；所有
+allow|v. 允許；准許
+almost|adv. 幾乎；差不多
+alone|adj./adv. 單獨的；孤單地
+along|prep./adv. 沿著；一起
+already|adv. 已經
+also|adv. 也；同樣
+alter|v. 改變；修改
+alternative|n. 替代方案 adj. 替代的
+although|conj. 雖然；儘管
+always|adv. 總是；永遠
+amaze|v. 使大為驚奇
+ambition|n. 雄心；野心
+among|prep. 在…之中
+amount|n. 數量；總額 v. 總計
+amuse|v. 逗樂；娛樂
+analyze|v. 分析；解析
+ancestor|n. 祖先；祖宗
+ancient|adj. 古代的；古老的
+anger|n. 憤怒 v. 使發怒
+angle|n. 角度；觀點
+angry|adj. 生氣的；憤怒的
+animal|n. 動物
+anniversary|n. 週年紀念日
+announce|v. 宣布；通告
+annoy|v. 使惱怒；打擾
+annual|adj. 每年的；年度的
+another|adj./pron. 另一個
+answer|n./v. 回答；答案
+anxiety|n. 焦慮；渴望
+anxious|adj. 焦慮的；渴望的
+any|adj./pron. 任何的
+apart|adv. 分開；相距
+apartment|n. 公寓
+apologize|v. 道歉；認錯
+apparent|adj. 明顯的；表面的
+appeal|v./n. 呼籲；吸引力；上訴
+appear|v. 出現；似乎
+appearance|n. 外貌；出現
+apple|n. 蘋果
+application|n. 申請；應用程式
+apply|v. 申請；應用；塗抹
+appoint|v. 任命；約定
+appreciate|v. 欣賞；感激；理解
+approach|v./n. 接近；方法
+appropriate|adj. 適當的；恰當的
+approve|v. 贊成；批准
+area|n. 區域；面積；領域
+argue|v. 爭論；主張
+argument|n. 爭論；論點
+arise|v. 出現；起身
+arm|n. 手臂；武器 v. 武裝
+army|n. 軍隊；大批
+around|prep./adv. 在周圍；大約
+arrange|v. 安排；整理
+arrest|v./n. 逮捕；拘留
+arrive|v. 到達；抵達
+arrow|n. 箭；箭頭
+art|n. 藝術；美術；技巧
+article|n. 文章；物品；條款
+artificial|adj. 人工的；人造的
+artist|n. 藝術家；畫家
+ash|n. 灰燼；骨灰
+ashamed|adj. 羞愧的；慚愧的
+aside|adv. 在旁邊；撇開
+ask|v. 詢問；請求
+asleep|adj. 睡著的
+aspect|n. 方面；外貌
+assault|n./v. 攻擊；襲擊
+assemble|v. 集合；組裝
+assert|v. 斷言；維護
+assess|v. 評估；評定
+assign|v. 分配；指派
+assist|v. 協助；幫助
+associate|v. 聯想；交往 n. 夥伴
+assume|v. 假設；承擔
+assure|v. 向…保證；使確信
+astonish|v. 使驚訝
+atmosphere|n. 大氣層；氣氛
+attach|v. 附上；依戀
+attack|v./n. 攻擊；發作
+attempt|v./n. 企圖；嘗試
+attend|v. 出席；照料
+attention|n. 注意力；關心
+attitude|n. 態度；看法
+attract|v. 吸引；引起
+audience|n. 觀眾；聽眾；讀者
+author|n. 作者；作家
+authority|n. 權威；當局
+automatic|adj. 自動的
+autumn|n. 秋天；秋季
+available|adj. 可獲得的；有空的
+avenue|n. 大道；途徑
+average|n./adj. 平均的；一般的
+avoid|v. 避免；迴避
+awake|adj. 醒著的 v. 喚醒
+award|n. 獎項 v. 授予
+aware|adj. 意識到的；察覺的
+away|adv. 離開；在遠處
+awful|adj. 糟糕的；極壞的
+awkward|adj. 尷尬的；笨拙的
+baby|n. 嬰兒
+back|n. 背部；後面 adv. 向後
+background|n. 背景；經歷
+bad|adj. 壞的；嚴重的
+bag|n. 袋子；提包
+balance|n./v. 平衡；餘額
+ball|n. 球；舞會
+ban|v./n. 禁止；禁令
+band|n. 樂團；帶子；一夥人
+bank|n. 銀行；河岸
+bar|n. 酒吧；長條；障礙 v. 阻擋
+bare|adj. 赤裸的；僅僅的
+bargain|n. 交易；便宜貨 v. 討價還價
+base|n. 底部；基地 v. 以…為基礎
+basic|adj. 基本的；基礎的
+basis|n. 基礎；根據
+basket|n. 籃子
+bath|n. 洗澡；浴缸
+battle|n./v. 戰役；鬥爭
+be|v. 是；存在
+beach|n. 海灘
+bear|v. 忍受；承擔 n. 熊
+beard|n. 鬍鬚
+beast|n. 野獸；畜生
+beat|v. 打敗；敲打 n. 節拍
+beautiful|adj. 美麗的；出色的
+beauty|n. 美麗；美人
+because|conj. 因為
+become|v. 變成；成為
+bed|n. 床；河床
+bedroom|n. 臥室
+beer|n. 啤酒
+before|prep./conj./adv. 在…之前
+beg|v. 乞討；懇求
+begin|v. 開始
+beginning|n. 開端；開始
+behalf|n. 代表；利益
+behave|v. 表現；舉止得體
+behavior|n. 行為；舉止
+behind|prep./adv. 在…後面
+being|n. 存在；生物
+belief|n. 信念；信仰
+believe|v. 相信；認為
+bell|n. 鐘；鈴
+belong|v. 屬於
+below|prep./adv. 在…下方
+belt|n. 腰帶；地帶
+bench|n. 長凳；工作台
+bend|v. 彎曲；屈服 n. 轉彎處
+beneath|prep./adv. 在…之下
+benefit|n. 利益；好處 v. 有益於
+beside|prep. 在…旁邊
+besides|adv./prep. 此外；除…之外
+best|adj./adv. 最好的
+bet|v./n. 打賭；確信
+betray|v. 背叛；洩露
+better|adj./adv. 更好的
+between|prep. 在兩者之間
+beyond|prep./adv. 超越；在更遠處
+bible|n. 聖經；權威指南
+bicycle|n. 腳踏車
+big|adj. 大的；重要的
+bill|n. 帳單；鈔票；法案
+bind|v. 綁；約束；裝訂
+bird|n. 鳥
+birth|n. 出生；起源
+birthday|n. 生日
+bit|n. 一點；小塊
+bite|v./n. 咬；一口
+bitter|adj. 苦的；痛苦的；嚴寒的
+black|adj./n. 黑色的
+blade|n. 刀片；葉片
+blame|v./n. 責怪；歸咎於
+blank|adj. 空白的；茫然的 n. 空白處
+blanket|n. 毛毯；覆蓋層
+bleed|v. 流血；滲出
+bless|v. 祝福；保佑
+blind|adj. 盲的；盲目的 v. 使失明
+block|n. 街區；大塊 v. 阻塞
+blood|n. 血液；血統
+blow|v. 吹；打擊 n. 重擊
+blue|adj./n. 藍色的；憂鬱的
+board|n. 木板；董事會 v. 登機/船
+boat|n. 小船
+body|n. 身體；屍體；主體
+boil|v. 沸騰；煮沸
+bold|adj. 大膽的；粗體的
+bomb|n. 炸彈 v. 轟炸
+bond|n. 紐帶；債券；束縛 v. 結合
+bone|n. 骨頭
+book|n. 書本 v. 預訂
+boot|n. 靴子；汽車行李箱
+border|n. 邊界；邊緣 v. 接壤
+bore|v. 使厭煩；鑽孔 n. 討厭鬼
+born|adj. 出生的；天生的
+borrow|v. 借入
+boss|n. 老闆；上司
+both|adj./pron. 兩者都
+bother|v. 打擾；費心 n. 麻煩
+bottle|n. 瓶子
+bottom|n. 底部；盡頭
+bound|adj. 必定的；被綁的 v. 跳躍
+boundary|n. 邊界；分界線
+bow|v. 鞠躬；低頭 n. 弓；蝴蝶結
+bowl|n. 碗
+box|n. 盒子；包廂 v. 拳擊
+boy|n. 男孩
+brain|n. 大腦；智力
+branch|n. 樹枝；分部；分支
+brand|n. 品牌；烙印
+brave|adj. 勇敢的
+bread|n. 麵包
+break|v. 打破；中斷 n. 休息
+breakfast|n. 早餐
+breast|n. 胸部；乳房
+breath|n. 呼吸；氣息
+breathe|v. 呼吸
+breed|v. 繁殖；飼養 n. 品種
+breeze|n. 微風
+brick|n. 磚塊
+bridge|n. 橋樑；鼻樑
+brief|adj. 簡短的 n. 摘要
+bright|adj. 明亮的；聰明的
+brilliant|adj. 傑出的；燦爛的
+bring|v. 帶來；引起
+broad|adj. 寬闊的；廣泛的
+broadcast|v./n. 廣播；播送
+brother|n. 兄弟
+brown|adj./n. 棕色的
+brush|n. 刷子；畫筆 v. 刷；掠過
+budget|n. 預算
+build|v. 建造；建立
+building|n. 建築物
+bullet|n. 子彈
+burden|n. 負擔；重擔 v. 使負重
+burn|v. 燃燒；燒傷 n. 燒傷
+burst|v./n. 爆發；突發
+bury|v. 埋葬；隱藏
+bus|n. 公車
+bush|n. 灌木叢
+business|n. 商業；生意；事務
+busy|adj. 忙碌的
+but|conj./prep. 但是；除了
+butter|n. 奶油
+button|n. 鈕扣；按鈕
+buy|v. 購買
+by|prep. 藉由；在…旁邊；被
+cabinet|n. 櫥櫃；內閣
+cable|n. 電纜；有線電視
+cage|n. 籠子
+cake|n. 蛋糕
+calculate|v. 計算；推測
+call|v./n. 呼叫；打電話；稱呼
+calm|adj. 平靜的；冷靜的 v. 使平靜
+camera|n. 照相機
+camp|n. 營地 v. 露營
+campaign|n. 運動；戰役
+can|v. 能夠 n. 罐頭
+cancel|v. 取消；作廢
+cancer|n. 癌症；毒瘤
+candidate|n. 候選人
+candle|n. 蠟燭
+cap|n. 帽子；蓋子
+capable|adj. 有能力的
+capacity|n. 容量；能力
+capital|n. 首都；資本；大寫字母
+captain|n. 隊長；船長；機長
+capture|v./n. 捕獲；捕捉
+car|n. 汽車
+card|n. 卡片；紙牌
+care|n./v. 關心；照料；在乎
+career|n. 職業生涯
+careful|adj. 小心的；仔細的
+carpet|n. 地毯
+carry|v. 攜帶；搬運
+case|n. 案件；情況；箱子
+cash|n. 現金 v. 兌現
+cast|v. 投射；選派角色 n. 演員陣容
+castle|n. 城堡
+cat|n. 貓
+catch|v. 抓住；趕上；染上
+category|n. 類別；範疇
+cause|n. 原因；事業 v. 引起
+cave|n. 洞穴
+cease|v./n. 停止；終止
+ceiling|n. 天花板；上限
+celebrate|v. 慶祝
+cell|n. 細胞；牢房；電池
+center|n. 中心 v. 集中
+central|adj. 中央的；主要的
+century|n. 世紀；百年
+ceremony|n. 典禮；儀式
+certain|adj. 確定的；某個
+certainly|adv. 當然；無疑地
+chain|n. 鏈條；連鎖店 v. 拴住
+chair|n. 椅子；主席
+chairman|n. 主席；董事長
+challenge|n./v. 挑戰
+chamber|n. 房間；密室；議院
+champion|n. 冠軍；擁護者
+chance|n. 機會；可能性
+change|v./n. 改變；零錢
+channel|n. 頻道；管道；海峽
+chapter|n. 章節；時期
+character|n. 角色；性格；文字
+characteristic|n. 特徵 adj. 特有的
+charge|v./n. 收費；指控；充電；負責
+charity|n. 慈善機構；仁愛
+charm|n. 魅力；護身符 v. 迷住
+chart|n. 圖表；海圖
+chase|v./n. 追逐；追捕
+cheap|adj. 便宜的；低劣的
+cheat|v./n. 欺騙；作弊
+check|v./n. 檢查；核對；支票
+cheek|n. 臉頰
+cheer|v./n. 歡呼；振作
+chemical|adj. 化學的 n. 化學品
+chest|n. 胸部；大箱子
+chicken|n. 雞；雞肉
+chief|adj. 主要的；首席的 n. 首領
+child|n. 小孩
+childhood|n. 童年
+chill|n. 寒冷；寒意 v. 使變冷
+chin|n. 下巴
+choice|n. 選擇
+choose|v. 選擇；挑選
+church|n. 教堂
+cigarette|n. 香菸
+cinema|n. 電影院
+circle|n. 圓圈；圈子 v. 盤旋
+circumstance|n. 環境；情況
+citizen|n. 公民；市民
+city|n. 城市
+civil|adj. 公民的；民事的；有禮貌的
+claim|v./n. 聲稱；索賠；要求
+class|n. 班級；階級；等級
+classic|adj. 經典的 n. 名著
+clean|adj. 乾淨的 v. 打掃
+clear|adj. 清楚的；晴朗的 v. 清除
+clerk|n. 店員；辦事員
+clever|adj. 聰明的；靈巧的
+client|n. 客戶；委託人
+cliff|n. 懸崖；峭壁
+climate|n. 氣候；風氣
+climb|v./n. 攀爬；上升
+clock|n. 時鐘
+close|v. 關閉 adj. 親密的；接近的
+cloth|n. 布料；抹布
+clothes|n. 衣服
+cloud|n. 雲；陰影
+club|n. 俱樂部；社團；棍棒
+clue|n. 線索；提示
+coach|n. 教練；長途客車
+coal|n. 煤炭
+coast|n. 海岸
+coat|n. 外套；塗層
+code|n. 密碼；代碼；法典
+coffee|n. 咖啡
+coin|n. 硬幣 v. 鑄造（新詞）
+cold|adj. 冷的；冷淡的 n. 感冒
+collapse|v./n. 倒塌；崩潰
+colleague|n. 同事
+collect|v. 收集；領取
+collection|n. 收藏品；收集
+college|n. 大學；學院
+color|n. 顏色 v. 著色
+column|n. 專欄；圓柱；直行
+combine|v. 結合；聯合
+come|v. 來；發生
+comfort|n./v. 舒適；安慰
+command|v./n. 命令；指揮；掌握
+comment|n./v. 評論；意見
+commercial|adj. 商業的 n. 廣告
+commit|v. 犯（罪）；承諾；投入
+committee|n. 委員會
+common|adj. 常見的；共同的；普通的
+communicate|v. 溝通；傳達
+community|n. 社區；社群
+company|n. 公司；陪伴；同伴
+compare|v. 比較；比喻
+compete|v. 競爭；比賽
+competition|n. 競爭；競賽
+complain|v. 抱怨；投訴
+complete|adj. 完整的 v. 完成
+complex|adj. 複雜的 n. 綜合體；情結
+component|n. 零件；組成部分
+compose|v. 組成；作曲；撰寫
+concentrate|v. 專心；集中
+concept|n. 概念；觀念
+concern|v./n. 關心；擔憂；涉及
+concert|n. 音樂會
+conclude|v. 推斷出；結束
+conclusion|n. 結論；結束
+concrete|adj. 具體的 n. 混凝土
+condition|n. 條件；狀況；疾病
+conduct|v. 進行；指揮；傳導 n. 行為
+conference|n. 會議
+confess|v. 坦白；懺悔；供認
+confidence|n. 信心；秘密
+confident|adj. 有信心的
+confirm|v. 確認；證實
+conflict|n./v. 衝突；矛盾
+confront|v. 面對；對抗
+confuse|v. 使困惑；混淆
+connect|v. 連接；聯繫
+conscience|n. 良心；道德心
+conscious|adj. 有意識的；清醒的
+consequence|n. 後果；重要性
+consider|v. 考慮；認為
+consist|v. 由…組成；在於
+constant|adj. 持續的；不變的
+construct|v. 建造；構建
+consult|v. 諮詢；查閱
+consume|v. 消耗；消費；吃喝
+contact|n./v. 聯繫；接觸
+contain|v. 包含；容納；抑制
+contemporary|adj. 當代的；同時代的
+content|n. 內容；目錄 adj. 滿足的
+contest|n. 競賽 v. 爭辯
+context|n. 上下文；背景
+continue|v. 繼續
+contract|n. 合約 v. 收縮；感染
+contrast|n./v. 對比；對照
+contribute|v. 貢獻；投稿
+control|v./n. 控制；管理
+convenient|adj. 方便的；便利的
+conversation|n. 對話；交談
+convince|v. 說服；使確信
+cook|v. 烹飪 n. 廚師
+cool|adj. 涼爽的；冷靜的；酷的
+copy|n. 副本；複製品 v. 複製
+core|n. 核心；果核
+corner|n. 角落；街角
+corporate|adj. 公司的；企業的
+correct|adj. 正確的 v. 改正
+corridor|n. 走廊；通道
+cost|n. 成本；代價 v. 花費
+cottage|n. 小屋；村舍
+cotton|n. 棉花；棉布
+cough|v./n. 咳嗽
+council|n. 議會；委員會
+count|v. 計算；數數；重要
+counter|n. 櫃檯 v. 反擊；抵消
+country|n. 國家；鄉村
+couple|n. 一對；情侶；夫妻
+courage|n. 勇氣
+course|n. 課程；過程；航線
+court|n. 法庭；宮廷；球場
+cousin|n. 堂/表兄弟姊妹
+cover|v. 覆蓋；涵蓋 n. 封面；掩護
+cow|n. 母牛；乳牛
+crack|n. 裂縫；爆裂聲 v. 破裂；破解
+craft|n. 工藝；船隻 v. 精心製作
+crash|v./n. 墜毀；撞擊；當機
+crazy|adj. 瘋狂的；著迷的
+create|v. 創造；創作
+creature|n. 生物；動物
+credit|n. 信用；學分；讚揚
+creep|v. 躡手躡腳地走；蔓延
+crew|n. 全體船員/機組員；工作隊
+crime|n. 罪行；犯罪
+criminal|n. 罪犯 adj. 犯罪的
+crisis|n. 危機
+critic|n. 評論家；批評者
+critical|adj. 關鍵的；批判性的
+criticism|n. 批評；評論
+crop|n. 農作物；收成
+cross|v. 穿過；交叉 n. 十字架 adj. 生氣的
+crowd|n. 人群 v. 擁擠
+crown|n. 王冠；頂部
+crucial|adj. 至關重要的
+cruel|adj. 殘酷的；殘忍的
+cry|v./n. 哭泣；喊叫
+culture|n. 文化；教養
+cup|n. 杯子；獎盃
+cure|v./n. 治癒；療法
+curious|adj. 好奇的；奇特的
+current|adj. 當前的 n. 水流；電流
+curtain|n. 窗簾；幕布
+curve|n. 曲線；轉彎 v. 彎曲
+custom|n. 習俗；海關
+customer|n. 顧客；客戶
+cut|v./n. 切；割；削減
+cycle|n. 循環；週期；自行車
+daily|adj./adv. 每日的 n. 日報
+damage|n./v. 損害；毀壞
+dance|v./n. 跳舞；舞蹈
+danger|n. 危險
+dangerous|adj. 危險的
+dare|v. 敢；膽敢
+dark|adj. 黑暗的；深色的 n. 黑暗
+darkness|n. 黑暗；陰暗
+data|n. 資料；數據
+date|n. 日期；約會 v. 註明日期
+daughter|n. 女兒
+dawn|n. 黎明；開端
+day|n. 白天；一天；日子
+dead|adj. 死的；無生氣的
+deal|v. 處理；交易 n. 交易；大量
+dear|adj. 親愛的；昂貴的
+death|n. 死亡
+debate|n./v. 辯論；爭論
+debt|n. 債務；人情債
+decade|n. 十年
+decide|v. 決定；裁決
+decision|n. 決定；果斷
+declare|v. 宣布；聲明
+decline|v./n. 下降；婉拒；衰退
+decorate|v. 裝飾；佈置
+decrease|v./n. 減少；降低
+deduce|v. 推論；演繹
+deep|adj./adv. 深的；深沉的
+defeat|v./n. 擊敗；失敗
+defend|v. 防衛；辯護
+defense|n. 防禦；辯護
+define|v. 定義；界定
+definite|adj. 明確的；肯定的
+degree|n. 程度；度數；學位
+delay|v./n. 延遲；耽擱
+deliberate|adj. 故意的；深思熟慮的
+delicate|adj. 精緻的；脆弱的；微妙的
+deliver|v. 遞送；發表；接生
+demand|n./v. 要求；需求
+demonstrate|v. 示範；證明；示威
+deny|v. 否認；拒絕給予
+depart|v. 離開；出發
+department|n. 部門；科系
+depend|v. 依賴；取決於
+depress|v. 使沮喪；使蕭條
+depth|n. 深度；深處
+derive|v. 源自；取得
+describe|v. 描述；形容
+description|n. 描述；說明
+desert|n. 沙漠 v. 遺棄；逃離
+deserve|v. 應得；值得
+design|n./v. 設計；圖案
+desire|n./v. 渴望；慾望
+desk|n. 書桌；辦公桌
+despair|n./v. 絕望
+desperate|adj. 絕望的；拼命的
+despite|prep. 儘管；不管
+destroy|v. 破壞；毀滅
+detail|n. 細節；詳情
+detective|n. 偵探 adj. 偵探的
+determine|v. 決定；查明
+develop|v. 發展；開發；沖洗（底片）
+device|n. 裝置；設備；策略
+devil|n. 魔鬼；惡魔
+devote|v. 奉獻；致力於
+dialogue|n. 對話；對白
+diary|n. 日記
+dictionary|n. 字典；詞典
+die|v. 死亡；消失
+diet|n. 飲食；節食
+differ|v. 不同；意見分歧
+difference|n. 差異；差別
+different|adj. 不同的
+difficult|adj. 困難的
+difficulty|n. 困難；難題
+dig|v. 挖掘；探究
+digital|adj. 數位的；數字的
+dignity|n. 尊嚴；高貴
+dimension|n. 維度；尺寸；方面
+dinner|n. 晚餐；正餐
+direct|adj. 直接的 v. 指導；導演
+direction|n. 方向；指示
+director|n. 導演；主管；董事
+dirt|n. 泥土；污垢
+dirty|adj. 髒的；卑鄙的
+disappear|v. 消失；失蹤
+disappoint|v. 使失望
+disaster|n. 災難；禍患
+discipline|n. 紀律；學科 v. 訓練
+discover|v. 發現；發覺
+discovery|n. 發現
+discuss|v. 討論；商議
+disease|n. 疾病
+disguise|v./n. 偽裝；掩飾
+dish|n. 盤子；菜餚
+dismiss|v. 解散；解僱；駁回
+display|v./n. 展示；顯示
+distance|n. 距離；遠方
+distant|adj. 遙遠的；冷淡的
+distinct|adj. 明顯不同的；清晰的
+distinguish|v. 區分；辨別
+distribute|v. 分配；散發
+district|n. 地區；行政區
+disturb|v. 打擾；使不安
+divide|v. 劃分；除以
+divorce|n./v. 離婚；分離
+do|v. 做；實行
+doctor|n. 醫生；博士
+document|n. 文件；文獻 v. 記錄
+dog|n. 狗
+doll|n. 洋娃娃
+dollar|n. 元（貨幣單位）
+domestic|adj. 國內的；家庭的
+dominate|v. 支配；佔優勢
+door|n. 門
+double|adj./v. 雙倍的；加倍
+doubt|n./v. 懷疑；疑問
+down|adv./prep. 向下；沿著
+dozen|n. 一打（十二個）
+draft|n. 草稿；匯票 v. 起草
+drag|v. 拖；拉
+drama|n. 戲劇；戲劇性事件
+dramatic|adj. 戲劇性的；劇烈的
+draw|v. 畫；拉；吸引；平手
+drawer|n. 抽屜
+dream|n./v. 夢；夢想
+dress|n. 洋裝；服裝 v. 穿衣
+drink|v./n. 喝；飲料
+drive|v. 駕駛；驅使 n. 驅動力；車程
+drop|v. 掉落；下降 n. 水滴
+drug|n. 藥物；毒品
+dry|adj. 乾燥的 v. 弄乾
+due|adj. 到期的；應有的；由於
+dull|adj. 沉悶的；鈍的；陰暗的
+during|prep. 在…期間
+dust|n. 灰塵 v. 拂去灰塵
+duty|n. 責任；義務；關稅
+each|adj./pron. 每個
+eager|adj. 渴望的；熱切的
+ear|n. 耳朵；聽覺
+early|adj./adv. 早的；提早
+earn|v. 賺得；贏得
+earth|n. 地球；泥土；陸地
+ease|n. 輕鬆；安逸 v. 減輕
+east|n./adj./adv. 東方
+easy|adj. 容易的；舒適的
+eat|v. 吃
+echo|n./v. 回聲；共鳴
+edge|n. 邊緣；刀刃；優勢
+edit|v. 編輯；剪輯
+edition|n. 版本；版次
+educate|v. 教育；培養
+education|n. 教育
+effect|n. 效果；影響；作用
+effective|adj. 有效的
+effort|n. 努力；成果
+egg|n. 蛋；卵
+either|adj./pron./conj. 兩者之一；也（不）
+elder|adj. 年長的 n. 長輩
+elect|v. 選舉；推選
+electric|adj. 電的；電動的
+element|n. 元素；要素
+else|adv. 其他；另外
+embarrass|v. 使尷尬；使窘迫
+emerge|v. 浮現；出現
+emotion|n. 情感；情緒
+emphasis|n. 強調；重點
+empire|n. 帝國
+employ|v. 僱用；使用
+empty|adj. 空的；空虛的 v. 倒空
+enable|v. 使能夠
+encounter|v./n. 遭遇；邂逅
+encourage|v. 鼓勵；促進
+end|n. 結束；末端 v. 結束
+enemy|n. 敵人；仇敵
+energy|n. 能量；精力
+engage|v. 從事；吸引；訂婚
+engine|n. 引擎；發動機
+engineer|n. 工程師
+enjoy|v. 享受；喜愛
+enormous|adj. 巨大的；龐大的
+enough|adj./adv. 足夠的
+ensure|v. 確保；保證
+enter|v. 進入；參加
+entire|adj. 全部的；整個的
+entrance|n. 入口；進入
+entry|n. 進入；條目；參賽作品
+environment|n. 環境
+episode|n. 插曲；一集
+equal|adj. 平等的；相等的 v. 等於
+equipment|n. 設備；裝備
+era|n. 時代；紀元
+error|n. 錯誤；誤差
+escape|v./n. 逃脫；避開
+especially|adv. 尤其；特別
+essay|n. 散文；短文
+essential|adj. 必不可少的；本質的
+establish|v. 建立；確立
+estate|n. 莊園；房地產；遺產
+estimate|v./n. 估計；評價
+eternal|adj. 永恆的；不朽的
+even|adv. 甚至 adj. 平坦的；偶數的
+evening|n. 傍晚；晚上
+event|n. 事件；比賽項目
+eventually|adv. 最終；終於
+ever|adv. 曾經；永遠
+every|adj. 每個的
+evidence|n. 證據；跡象
+evident|adj. 明顯的；顯然的
+evil|adj. 邪惡的 n. 邪惡；罪惡
+exact|adj. 精確的；確切的
+examine|v. 檢查；審查；考試
+example|n. 例子；榜樣
+exceed|v. 超過；勝過
+excellent|adj. 優秀的；極好的
+except|prep./conj. 除了…之外
+exchange|v./n. 交換；兌換
+excite|v. 使興奮；激起
+excuse|n. 藉口 v. 原諒；免除
+execute|v. 執行；處決
+exercise|n./v. 運動；練習；行使
+exhaust|v. 使精疲力竭；耗盡 n. 廢氣
+exhibit|v./n. 展覽；表現
+exist|v. 存在；生存
+exit|n. 出口；退場 v. 離開
+expand|v. 擴大；膨脹
+expect|v. 期待；預料
+expense|n. 費用；代價
+expensive|adj. 昂貴的
+experience|n./v. 經驗；經歷
+experiment|n./v. 實驗；嘗試
+expert|n. 專家 adj. 熟練的
+explain|v. 解釋；說明
+explode|v. 爆炸；激增
+explore|v. 探索；探討
+expose|v. 暴露；揭露
+express|v. 表達 adj. 快速的 n. 快車
+extend|v. 延伸；擴大；提供
+extent|n. 程度；範圍
+external|adj. 外部的；外在的
+extra|adj./adv. 額外的
+extraordinary|adj. 非凡的；奇特的
+extreme|adj. 極端的 n. 極端
+eye|n. 眼睛；視力 v. 注視
+face|n. 臉；表面 v. 面對
+fact|n. 事實；真相
+factor|n. 因素；要素
+factory|n. 工廠
+fade|v. 褪色；逐漸消失
+fail|v. 失敗；未能；不及格
+failure|n. 失敗；故障
+faint|adj. 微弱的；頭暈的 v. 昏倒
+fair|adj. 公平的；白皙的；晴朗的 n. 市集
+faith|n. 信念；信任；信仰
+fall|v. 落下；跌倒；下降 n. 秋天；瀑布
+false|adj. 錯誤的；虛假的；偽造的
+fame|n. 名聲；聲譽
+familiar|adj. 熟悉的；常見的
+family|n. 家庭；家人；家族
+famous|adj. 著名的
+fan|n. 迷；粉絲；扇子
+fancy|adj. 精緻的；花俏的 v. 想要；想像
+far|adj./adv. 遠的；遙遠地
+fare|n. 車費；票價 v. 進展
+farm|n. 農場 v. 務農
+fashion|n. 時尚；方式
+fast|adj./adv. 快速的；緊緊地 v. 禁食
+fat|adj. 胖的；肥的 n. 脂肪
+fate|n. 命運；宿命
+father|n. 父親
+fault|n. 過錯；缺點；斷層
+favor|n. 恩惠；贊同 v. 偏愛
+favorite|adj. 最喜愛的 n. 最愛
+fear|n./v. 害怕；恐懼
+feature|n. 特徵；面貌；特寫 v. 以…為特色
+fee|n. 費用；酬金
+feed|v. 餵養；供給
+feel|v. 感覺；觸摸
+feeling|n. 感覺；感情
+fellow|n. 傢伙；同伴 adj. 同伴的
+female|adj. 女性的；雌性的 n. 女性
+fence|n. 圍籬；柵欄
+festival|n. 節日；慶典
+fetch|v. 取來；接來
+fever|n. 發燒；狂熱
+few|adj./pron. 很少的；幾乎沒有
+fiction|n. 小說；虛構的事
+field|n. 田野；領域；場地
+fierce|adj. 兇猛的；激烈的
+fight|v./n. 打架；戰鬥；奮鬥
+figure|n. 數字；人物；身材 v. 認為；計算
+file|n. 檔案；文件夾；銼刀 v. 歸檔
+fill|v. 填滿；充實
+film|n. 電影；底片；薄膜
+final|adj. 最終的 n. 決賽；期末考
+finally|adv. 終於；最後
+finance|n. 金融；財政 v. 提供資金
+find|v. 找到；發現；認為
+fine|adj. 美好的；晴朗的；細微的 n. 罰款
+finger|n. 手指
+finish|v./n. 完成；結束
+fire|n. 火；火災 v. 開火；解僱
+firm|adj. 堅定的；穩固的 n. 公司
+first|adj./adv./num. 第一；首先
+fish|n. 魚；魚肉 v. 釣魚
+fit|v. 適合；安裝 adj. 健康的；合適的
+fix|v. 修理；固定；解決
+flag|n. 旗幟
+flame|n. 火焰；熱情
+flash|n./v. 閃光；閃現
+flat|adj. 平坦的；單調的 n. 公寓
+flavor|n. 味道；風味
+flee|v. 逃離；逃跑
+flesh|n. 肉；肉體
+flight|n. 飛行；航班；逃跑
+float|v. 漂浮；浮動
+flood|n. 洪水；大量 v. 淹沒
+floor|n. 地板；樓層
+flow|v./n. 流動；流量
+flower|n. 花朵
+fly|v. 飛；駕駛飛機 n. 蒼蠅
+focus|v./n. 集中；焦點
+fog|n. 霧；迷惘
+fold|v. 折疊；合攏 n. 褶痕
+folk|n. 人們；民間 adj. 民間的
+follow|v. 跟隨；遵循；理解
+fond|adj. 喜愛的
+food|n. 食物
+fool|n. 傻瓜 v. 愚弄
+foot|n. 腳；英尺；底部
+football|n. 足球；美式足球
+for|prep. 為了；給；因為；持續
+forbid|v. 禁止；不許
+force|n. 力量；武力 v. 強迫
+foreign|adj. 外國的；陌生的
+forest|n. 森林
+forever|adv. 永遠
+forget|v. 忘記
+forgive|v. 原諒；寬恕
+fork|n. 叉子；分岔路口
+form|n. 形式；表格 v. 形成
+formal|adj. 正式的；禮儀的
+former|adj. 以前的；前者的
+fortune|n. 命運；財富；運氣
+forward|adv./adj. 向前；未來的
+found|v. 創立；建立
+foundation|n. 基礎；地基；基金會
+frame|n. 框架；眼鏡框 v. 陷害；裝框
+free|adj. 自由的；免費的；空閒的 v. 釋放
+freedom|n. 自由
+freeze|v. 結冰；凍僵；定格
+frequent|adj. 頻繁的
+fresh|adj. 新鮮的；清新的
+friend|n. 朋友
+friendly|adj. 友善的
+friendship|n. 友誼
+frighten|v. 使驚嚇；嚇唬
+from|prep. 從；來自；由於
+front|n. 前面；前線 adj. 前面的
+fruit|n. 水果；成果
+fuel|n. 燃料 v. 加燃料；刺激
+fulfill|v. 實現；履行
+full|adj. 滿的；飽的；完全的
+fun|n. 樂趣；娛樂 adj. 有趣的
+function|n. 功能；職能 v. 運作
+fund|n. 基金；資金 v. 資助
+fundamental|adj. 基本的；根本的
+funeral|n. 葬禮
+funny|adj. 好笑的；奇怪的
+furniture|n. 家具
+further|adv./adj. 更遠地；進一步的
+future|n. 未來 adj. 未來的
+gain|v./n. 獲得；增加
+gallery|n. 畫廊；美術館
+game|n. 遊戲；比賽；獵物
+gap|n. 缺口；差距；代溝
+garage|n. 車庫；修車廠
+garden|n. 花園；菜園
+gas|n. 氣體；瓦斯；汽油
+gate|n. 大門；登機門
+gather|v. 聚集；收集；推測
+gaze|v./n. 凝視；注視
+gear|n. 齒輪；裝備
+gender|n. 性別
+general|adj. 一般的；普遍的 n. 將軍
+generate|v. 產生；引起
+generation|n. 世代；一代人
+generous|adj. 慷慨的；大方的
+genius|n. 天才；天賦
+gentle|adj. 溫柔的；和緩的
+gentleman|n. 紳士
+genuine|adj. 真正的；真誠的
+gesture|n. 手勢；姿態 v. 做手勢
+get|v. 得到；變得；到達
+ghost|n. 鬼魂；幽靈
+giant|n. 巨人 adj. 巨大的
+gift|n. 禮物；天賦
+girl|n. 女孩
+give|v. 給予；交出
+glad|adj. 高興的；樂意的
+glance|v./n. 瞥見；掃視
+glass|n. 玻璃；玻璃杯；眼鏡(glasses)
+glimpse|n./v. 一瞥；看一眼
+global|adj. 全球的；整體的
+glory|n. 光榮；榮耀
+glove|n. 手套
+glow|v./n. 發光；發熱
+go|v. 去；進行；變成
+goal|n. 目標；球門
+god|n. 神；上帝
+gold|n. 黃金 adj. 金色的
+good|adj. 好的；善良的
+goodbye|interj./n. 再見
+goods|n. 商品；貨物
+govern|v. 統治；支配
+government|n. 政府；政體
+grace|n. 優雅；恩典
+grade|n. 年級；成績；等級
+gradually|adv. 逐漸地
+graduate|v. 畢業 n. 畢業生
+grain|n. 穀物；顆粒
+grand|adj. 宏偉的；盛大的
+grandfather|n. 祖父；外祖父
+grandmother|n. 祖母；外祖母
+grant|v. 授予；承認 n. 補助金
+grass|n. 草；草地
+grateful|adj. 感激的；感謝的
+grave|n. 墳墓 adj. 嚴重的；莊重的
+gray|adj./n. 灰色的
+great|adj. 偉大的；極好的；巨大的
+green|adj./n. 綠色的
+greet|v. 問候；迎接
+grief|n. 悲痛；悲傷
+ground|n. 地面；土地；理由
+group|n. 群體；團體 v. 分組
+grow|v. 成長；種植；變得
+growth|n. 成長；增長
+guarantee|v./n. 保證；擔保
+guard|n. 警衛；守衛 v. 保衛
+guess|v./n. 猜測；推測
+guest|n. 客人；來賓
+guide|n. 嚮導；指南 v. 引導
+guilt|n. 罪惡感；有罪
+guilty|adj. 有罪的；內疚的
+gun|n. 槍；砲
+habit|n. 習慣
+hair|n. 頭髮；毛髮
+half|n./adj./adv. 一半
+hall|n. 大廳；走廊；禮堂
+hand|n. 手；指針 v. 遞交
+handle|v. 處理；操控 n. 把手
+handsome|adj. 英俊的；可觀的
+hang|v. 懸掛；絞死；逗留
+happen|v. 發生；碰巧
+happy|adj. 快樂的；幸福的
+harbor|n. 港口；避風港 v. 窩藏；懷有
+hard|adj. 硬的；困難的 adv. 努力地；猛烈地
+hardly|adv. 幾乎不
+harm|n./v. 傷害；損害
+hat|n. 帽子
+hate|v./n. 討厭；憎恨
+have|v. 擁有；吃喝；必須
+he|pron. 他
+head|n. 頭；首領 v. 朝…前進
+health|n. 健康
+healthy|adj. 健康的
+hear|v. 聽見；聽說
+heart|n. 心臟；內心；核心
+heat|n. 熱度；高溫 v. 加熱
+heaven|n. 天堂；天空
+heavy|adj. 重的；沉重的；猛烈的
+heel|n. 腳後跟；鞋跟
+height|n. 高度；身高
+hell|n. 地獄；苦境
+hello|interj./n. 你好
+help|v./n. 幫助；救命
+hence|adv. 因此；從此
+her|pron./adj. 她；她的
+here|adv. 在這裡
+hero|n. 英雄；男主角
+hesitate|v. 猶豫；躊躇
+hide|v. 躲藏；隱藏 n. 獸皮
+high|adj./adv. 高的；高度地
+highlight|v./n. 強調；畫重點；精彩部分
+hill|n. 小山；丘陵
+him|pron. 他（受格）
+hint|n./v. 暗示；提示
+hire|v./n. 僱用；租用
+his|pron./adj. 他的
+history|n. 歷史；來歷
+hit|v./n. 打擊；撞擊；熱門事物
+hold|v. 握住；舉辦；容納；認為
+hole|n. 洞；孔；漏洞
+holiday|n. 假日；節日
+hollow|adj. 空心的；虛偽的 n. 山谷
+holy|adj. 神聖的
+home|n. 家；故鄉 adv. 回家
+honest|adj. 誠實的；正直的
+honor|n. 榮譽；敬意 v. 尊敬
+hook|n. 鉤子 v. 鉤住；吸引
+hope|v./n. 希望；期望
+horizon|n. 地平線；眼界
+horror|n. 恐怖；驚駭
+horse|n. 馬
+hospital|n. 醫院
+host|n. 主人；主持人 v. 主辦
+hot|adj. 熱的；辣的；熱門的
+hotel|n. 飯店；旅館
+hour|n. 小時
+house|n. 房子；議院 v. 容納
+household|n. 家庭；一家人
+how|adv. 如何；多麼
+however|adv./conj. 然而；無論如何
+huge|adj. 巨大的
+human|adj. 人類的 n. 人
+humor|n. 幽默；心情
+hunger|n. 飢餓；渴望
+hungry|adj. 飢餓的
+hunt|v./n. 打獵；搜尋
+hurry|v./n. 匆忙；趕快
+hurt|v. 傷害；疼痛 adj. 受傷的
+husband|n. 丈夫
+ice|n. 冰；冰塊
+idea|n. 主意；想法；觀念
+ideal|adj. 理想的 n. 理想
+identify|v. 辨認；識別；認同
+identity|n. 身分；同一性
+if|conj. 如果；是否
+ignore|v. 忽視；不理睬
+ill|adj. 生病的；壞的
+illegal|adj. 非法的；違法的
+image|n. 影像；形象；圖像
+imagination|n. 想像力
+imagine|v. 想像；設想
+immediate|adj. 立即的；直接的
+immediately|adv. 立刻；馬上
+impact|n./v. 衝擊；影響
+implement|v. 實施 n. 工具
+imply|v. 暗示；意味著
+import|v./n. 進口；匯入
+importance|n. 重要性
+important|adj. 重要的
+impose|v. 強加；徵收
+impossible|adj. 不可能的
+impress|v. 給…留下深刻印象
+impression|n. 印象；感想
+improve|v. 改善；進步
+in|prep./adv. 在…裡面
+inch|n. 英吋；少許
+incident|n. 事件；事變
+include|v. 包含；包括
+income|n. 收入；所得
+increase|v./n. 增加；增長
+indeed|adv. 的確；實在
+independent|adj. 獨立的；自主的
+indicate|v. 指出；顯示；表明
+individual|n. 個人 adj. 個別的
+industry|n. 工業；產業；勤奮
+inevitable|adj. 不可避免的
+infect|v. 感染；傳染
+influence|n./v. 影響；勢力
+inform|v. 通知；告知
+information|n. 資訊；情報；消息
+initial|adj. 最初的 n. 首字母
+injure|v. 傷害；損害
+inner|adj. 內部的；內心的
+innocent|adj. 無辜的；天真的
+input|n./v. 輸入；投入
+inquire|v. 詢問；調查
+inside|prep./adv./n. 在裡面
+insist|v. 堅持；堅稱
+inspect|v. 檢查；視察
+inspire|v. 鼓舞；啟發靈感
+instance|n. 例子；事例
+instant|adj. 立即的；速溶的 n. 瞬間
+instead|adv. 反而；代替
+instinct|n. 本能；直覺
+institute|n. 學院；研究所 v. 制定
+institution|n. 機構；制度
+instruct|v. 指示；教導
+instrument|n. 儀器；樂器
+insult|v./n. 侮辱；冒犯
+insurance|n. 保險
+intelligence|n. 智力；情報
+intelligent|adj. 聰明的；有才智的
+intend|v. 打算；意圖
+intense|adj. 強烈的；緊張的
+intention|n. 意圖；目的
+interest|n. 興趣；利息；利益 v. 使感興趣
+interesting|adj. 有趣的
+internal|adj. 內部的；內在的
+international|adj. 國際的
+interpret|v. 解釋；口譯
+interrupt|v. 打斷；中斷
+interview|n./v. 面試；採訪
+into|prep. 進入；變成
+introduce|v. 介紹；引進
+introduction|n. 介紹；導論
+invent|v. 發明；捏造
+invest|v. 投資；投入
+investigate|v. 調查；研究
+investigation|n. 調查；偵查
+invite|v. 邀請
+involve|v. 牽涉；包含；使參與
+iron|n. 鐵；熨斗 v. 熨燙
+island|n. 島嶼
+issue|n. 問題；議題；期號 v. 發行
+it|pron. 它
+item|n. 項目；物品；條款
+its|pron./adj. 它的
+itself|pron. 它自己
+jacket|n. 夾克；外套；書套
+jail|n. 監獄 v. 監禁
+jar|n. 罐子；廣口瓶
+jealous|adj. 嫉妒的；吃醋的
+job|n. 工作；職業
+join|v. 加入；連接
+joint|adj. 聯合的 n. 關節；接合處
+joke|n./v. 笑話；開玩笑
+journal|n. 日記；期刊；雜誌
+journey|n. 旅程；旅行
+joy|n. 喜悅；快樂
+judge|n. 法官；裁判 v. 判斷
+judgment|n. 判斷；判決
+juice|n. 果汁
+jump|v./n. 跳躍；暴漲
+junior|adj. 年少的；資淺的 n. 晚輩
+just|adv. 剛剛；僅僅；正好 adj. 公正的
+justice|n. 正義；司法；法官
+justify|v. 證明…正當
+keen|adj. 熱切的；敏銳的
+keep|v. 保持；保存；飼養
+key|n. 鑰匙；關鍵；按鍵 adj. 關鍵的
+kick|v./n. 踢
+kid|n. 小孩 v. 開玩笑
+kill|v. 殺死；消磨（時間）
+kind|n. 種類 adj. 親切的；善良的
+king|n. 國王
+kiss|v./n. 親吻
+kitchen|n. 廚房
+knee|n. 膝蓋
+knife|n. 刀子
+knock|v./n. 敲；撞擊
+know|v. 知道；認識；了解
+knowledge|n. 知識；學問
+label|n. 標籤 v. 貼標籤；把…稱為
+labor|n. 勞動；勞工
+lack|n./v. 缺乏；缺少
+lady|n. 女士；淑女
+lake|n. 湖泊
+lamp|n. 燈
+land|n. 陸地；土地 v. 降落；登陸
+landscape|n. 風景；地貌
+language|n. 語言
+large|adj. 大的；大量的
+last|adj. 最後的；上一個 v. 持續
+late|adj./adv. 遲的；晚的；已故的
+latter|adj./n. 後者的
+laugh|v./n. 笑；嘲笑
+launch|v./n. 發射；啟動；推出
+law|n. 法律；定律
+lawyer|n. 律師
+lay|v. 放置；鋪設；下蛋
+layer|n. 層；階層
+lazy|adj. 懶惰的
+lead|v. 領導；通往 n. 線索；鉛
+leader|n. 領袖；領導者
+leaf|n. 葉子；書頁
+league|n. 聯盟；聯賽
+lean|v. 傾斜；倚靠 adj. 瘦的
+learn|v. 學習；得知
+least|adj./adv. 最少的；至少
+leather|n. 皮革
+leave|v. 離開；留下 n. 假期
+lecture|n./v. 演講；授課
+left|adj./adv./n. 左邊；剩餘的
+leg|n. 腿；支柱
+legal|adj. 合法的；法律的
+legend|n. 傳說；傳奇人物
+leisure|n. 閒暇；空閒
+lend|v. 借出
+length|n. 長度；時間長短
+less|adj./adv. 更少的；較少地
+lesson|n. 課；教訓
+let|v. 讓；允許；出租
+letter|n. 信件；字母
+level|n. 水平；等級 adj. 平坦的
+library|n. 圖書館；函式庫
+license|n. 執照；許可證
+lie|v. 躺；位於；說謊 n. 謊言
+life|n. 生命；生活；人生
+lift|v. 舉起；提升 n. 電梯；搭便車
+light|n. 光線；燈 adj. 輕的；淺色的 v. 點燃
+like|v. 喜歡 prep. 像…一樣
+likely|adj./adv. 很可能的
+limit|n./v. 限制；極限
+line|n. 線；台詞；排隊 v. 排成行
+link|n./v. 連結；聯繫
+lip|n. 嘴唇
+liquid|n. 液體 adj. 液態的
+list|n. 清單；名單 v. 列出
+listen|v. 傾聽；聽從
+literal|adj. 字面上的
+literary|adj. 文學的
+literature|n. 文學；文獻
+little|adj. 小的；少的 adv. 幾乎不
+live|v. 居住；生活 adj. 活的；現場直播的
+load|n. 負載；重擔 v. 裝載
+loan|n./v. 貸款；借出
+local|adj. 當地的；本機的 n. 當地人
+locate|v. 位於；找出…的位置
+location|n. 地點；位置
+lock|n. 鎖 v. 鎖上
+logic|n. 邏輯；道理
+lonely|adj. 寂寞的；偏僻的
+long|adj./adv. 長的；長久地 v. 渴望
+look|v. 看；看起來 n. 外表；看一眼
+loose|adj. 鬆的；寬鬆的
+lord|n. 貴族；領主；上帝
+lose|v. 失去；迷路；輸掉
+loss|n. 損失；遺失
+lost|adj. 迷路的；遺失的
+lot|n. 許多；命運；地段
+loud|adj./adv. 大聲的
+love|n./v. 愛；喜愛
+lovely|adj. 可愛的；美好的
+low|adj./adv. 低的；低沉的
+loyal|adj. 忠誠的
+luck|n. 運氣；好運
+lucky|adj. 幸運的
+lunch|n. 午餐
+lung|n. 肺
+luxury|n. 奢侈；奢華
+machine|n. 機器
+mad|adj. 瘋狂的；生氣的
+magazine|n. 雜誌
+magic|n. 魔法；魔術 adj. 神奇的
+mail|n. 郵件 v. 郵寄
+main|adj. 主要的
+maintain|v. 維持；保養；主張
+major|adj. 主要的；重大的 n. 主修
+majority|n. 大多數
+make|v. 製作；使；賺取
+male|adj. 男性的；雄性的 n. 男性
+man|n. 男人；人類
+manage|v. 管理；設法做到
+manner|n. 方式；態度；禮貌(manners)
+many|adj./pron. 許多的
+map|n. 地圖 v. 繪製地圖
+march|v./n. 行軍；遊行；三月
+mark|n. 記號；分數 v. 標記
+market|n. 市場；行情
+marriage|n. 婚姻；婚禮
+marry|v. 結婚；嫁娶
+mask|n. 面具；口罩 v. 掩飾
+mass|n. 大量；群眾；質量
+master|n. 大師；主人 v. 精通
+match|n. 比賽；火柴；相配的人 v. 符合
+material|n. 材料；素材 adj. 物質的
+matter|n. 事情；物質 v. 要緊；有關係
+mature|adj. 成熟的 v. 成熟
+maximum|n./adj. 最大值；最高的
+may|v. 可能；可以 n. 五月
+maybe|adv. 也許；可能
+meal|n. 一餐；膳食
+mean|v. 意思是；打算 adj. 刻薄的；吝嗇的
+meaning|n. 意義；含義
+means|n. 方法；手段；財力
+meanwhile|adv. 同時；在此期間
+measure|v. 測量 n. 措施；尺寸
+meat|n. 肉類
+media|n. 媒體
+medical|adj. 醫療的；醫學的
+medicine|n. 藥；醫學
+medium|n. 媒介；中等 adj. 中等的
+meet|v. 遇見；滿足；開會
+meeting|n. 會議；會面
+melt|v. 融化；軟化
+member|n. 成員；會員
+memory|n. 記憶；回憶；記憶體
+mental|adj. 心理的；精神的；腦力的
+mention|v./n. 提及；說起
+menu|n. 選單；菜單
+mere|adj. 僅僅的；只不過
+merry|adj. 愉快的；歡樂的
+mess|n. 混亂；髒亂 v. 弄亂
+message|n. 訊息；啟示
+metal|n. 金屬
+method|n. 方法；辦法
+middle|n./adj. 中間；中部
+midnight|n. 午夜
+might|v. 可能 n. 力量；威力
+mild|adj. 溫和的；輕微的
+mile|n. 英里
+military|adj. 軍事的 n. 軍方
+milk|n. 牛奶
+mill|n. 磨坊；工廠
+mind|n. 心智；頭腦；想法 v. 介意
+mine|pron. 我的 n. 礦山；地雷 v. 開採
+minimum|n./adj. 最小值；最低的
+minister|n. 部長；牧師
+minor|adj. 較小的；次要的 n. 未成年人
+minute|n. 分鐘；片刻 adj. 微小的
+miracle|n. 奇蹟
+mirror|n. 鏡子 v. 反映
+miss|v. 錯過；想念 n. 小姐
+missing|adj. 失蹤的；缺少的
+mission|n. 任務；使命
+mistake|n. 錯誤 v. 誤認
+mix|v./n. 混合；攪拌
+mobile|adj. 行動的；流動的 n. 手機
+mode|n. 模式；方式
+model|n. 模型；模特兒；典範
+modern|adj. 現代的；時髦的
+modest|adj. 謙虛的；適度的
+moment|n. 片刻；時刻
+money|n. 金錢；貨幣
+monitor|n. 螢幕；班長 v. 監控
+month|n. 月份
+mood|n. 心情；情緒；語氣
+moon|n. 月亮
+moral|adj. 道德的 n. 寓意；道德
+more|adj./adv. 更多的；更加
+moreover|adv. 此外；而且
+morning|n. 早晨；上午
+most|adj./adv. 最多的；大多數
+mother|n. 母親
+motion|n. 運動；動作；提議
+motive|n. 動機；目的
+motor|n. 馬達；引擎
+mount|v. 登上；安裝 n. 山峰
+mountain|n. 高山
+mouse|n. 老鼠；滑鼠
+mouth|n. 嘴巴；入口
+move|v. 移動；搬家；感動 n. 舉動
+movement|n. 運動；移動；樂章
+movie|n. 電影
+much|adj./adv. 許多的；非常
+mud|n. 泥巴
+murder|n./v. 謀殺；兇殺案
+muscle|n. 肌肉；實力
+museum|n. 博物館
+music|n. 音樂
+musical|adj. 音樂的 n. 音樂劇
+must|v. 必須；一定
+mutual|adj. 相互的；共同的
+my|pron./adj. 我的
+myself|pron. 我自己
+mysterious|adj. 神秘的；不可思議的
+mystery|n. 神秘；謎團；推理小說
+myth|n. 神話；迷思
+nail|n. 指甲；釘子 v. 釘牢
+naked|adj. 裸體的；赤裸裸的
+name|n. 名字；名聲 v. 命名
+narrow|adj. 狹窄的；勉強的 v. 縮小
+nation|n. 國家；民族
+national|adj. 國家的；民族的
+native|adj. 本土的；母語的 n. 本地人
+natural|adj. 自然的；天生的
+nature|n. 大自然；本性；性質
+near|prep./adv./adj. 靠近；接近
+nearly|adv. 幾乎；差不多
+neat|adj. 整潔的；俐落的
+necessary|adj. 必要的；必需的
+neck|n. 脖子；衣領
+need|v./n. 需要；需求
+negative|adj. 負面的；否定的 n. 底片
+neglect|v./n. 疏忽；忽略
+neighbor|n. 鄰居
+neither|adj./pron./conj. 兩者都不
+nerve|n. 神經；勇氣
+nervous|adj. 緊張的；神經質的
+nest|n. 鳥巢；窩
+net|n. 網；網路 adj. 淨值的
+network|n. 網路；人脈網
+never|adv. 從不；絕不
+nevertheless|adv. 然而；不過
+new|adj. 新的
+news|n. 新聞；消息
+newspaper|n. 報紙
+next|adj./adv. 下一個；緊接著
+nice|adj. 美好的；親切的
+night|n. 夜晚；黑夜
+no|adv./adj. 不；沒有
+noble|adj. 高尚的；貴族的 n. 貴族
+nobody|pron. 沒有人 n. 無名小卒
+nod|v./n. 點頭；打盹
+noise|n. 噪音；聲響
+none|pron. 沒有一個
+nor|conj. 也不
+normal|adj. 正常的；一般的
+north|n./adj./adv. 北方
+nose|n. 鼻子；嗅覺
+not|adv. 不是；沒有
+note|n. 筆記；便條；音符 v. 注意到
+nothing|pron. 沒有什麼
+notice|v./n. 注意到；通知；公告
+novel|n. 長篇小說 adj. 新奇的
+now|adv. 現在；如今
+nowhere|adv. 無處；哪裡都不
+nuclear|adj. 核能的；核心的
+number|n. 數字；號碼；數量
+numerous|adj. 許多的；大量的
+nurse|n. 護理師；保母 v. 照料
+nut|n. 堅果；螺帽；瘋子
+obey|v. 服從；遵守
+object|n. 物體；目標；受詞 v. 反對
+objective|n. 目標 adj. 客觀的
+obligation|n. 義務；責任
+observe|v. 觀察；遵守；評論
+obtain|v. 獲得；取得
+obvious|adj. 明顯的；顯而易見的
+occasion|n. 場合；時機
+occasional|adj. 偶爾的
+occupy|v. 佔據；使忙碌
+occur|v. 發生；出現；想到
+ocean|n. 海洋
+odd|adj. 奇怪的；奇數的；零星的
+of|prep. …的；關於
+off|adv./prep. 離開；關閉
+offend|v. 冒犯；觸犯
+offer|v./n. 提供；提議；報價
+office|n. 辦公室；公職
+officer|n. 軍官；警官；官員
+official|adj. 官方的；正式的 n. 官員
+often|adv. 經常；時常
+oil|n. 油；石油；油畫顏料
+okay|adj./adv. 好的；沒問題
+old|adj. 老的；舊的
+on|prep./adv. 在…上面；繼續；開啟
+once|adv./conj. 一次；曾經；一旦
+one|num./pron. 一；一個人
+only|adv./adj. 僅僅；唯一的
+onto|prep. 到…之上
+open|v. 打開 adj. 開放的；營業的
+operate|v. 操作；運作；動手術
+operation|n. 操作；手術；行動
+opinion|n. 意見；看法
+opponent|n. 對手；反對者
+opportunity|n. 機會；時機
+oppose|v. 反對；對抗
+opposite|adj./prep./n. 相反的；在對面
+option|n. 選項；選擇權
+or|conj. 或者；否則
+orange|n./adj. 柳橙；橘色的
+order|n. 順序；命令；訂單 v. 命令；點餐
+ordinary|adj. 普通的；平凡的
+organ|n. 器官；風琴；機構
+organization|n. 組織；機構
+organize|v. 組織；整理
+origin|n. 起源；出身
+original|adj. 原始的；原創的 n. 原作
+other|adj./pron. 其他的
+otherwise|adv./conj. 否則；在其他方面
+ought|v. 應該
+our|pron./adj. 我們的
+ourselves|pron. 我們自己
+out|adv./prep. 在外面；熄滅
+outcome|n. 結果；成果
+outer|adj. 外部的；外層的
+outline|n. 大綱；輪廓 v. 概述
+output|n./v. 輸出；產量
+outside|prep./adv./n. 在外面
+outstanding|adj. 傑出的；未解決的
+over|prep./adv. 在…上方；結束；超過
+overcome|v. 克服；戰勝
+overlook|v. 忽略；俯瞰
+overnight|adv./adj. 整夜；一夜之間
+owe|v. 欠（債/人情）；歸功於
+own|adj. 自己的 v. 擁有
+owner|n. 擁有者；主人
+pace|n. 步伐；速度 v. 踱步
+pack|v. 打包；塞滿 n. 包裹；一群
+package|n. 包裹；套裝軟體
+page|n. 頁；書頁 v. 呼叫
+pain|n. 疼痛；痛苦
+painful|adj. 痛苦的；疼痛的
+paint|n. 油漆；顏料 v. 繪畫；粉刷
+painting|n. 畫作；繪畫
+pair|n. 一雙；一對 v. 配對
+palace|n. 宮殿
+pale|adj. 蒼白的；淡色的
+palm|n. 手掌；棕櫚樹
+pan|n. 平底鍋
+panel|n. 面板；小組；討論會
+panic|n./v. 恐慌；驚慌失措
+paper|n. 紙張；報紙；論文
+paragraph|n. 段落
+parallel|adj. 平行的；類似的
+parent|n. 父母之一
+park|n. 公園；停車場 v. 停車
+part|n. 部分；角色 v. 分開
+participate|v. 參與；參加
+particular|adj. 特定的；挑剔的
+partly|adv. 部分地
+partner|n. 夥伴；搭檔；伴侶
+party|n. 派對；政黨；當事人
+pass|v. 通過；傳遞；及格 n. 通行證
+passage|n. 通道；文章段落；經過
+passenger|n. 乘客；旅客
+passion|n. 熱情；激情
+past|n./adj./prep. 過去；經過
+path|n. 小徑；路線；途徑
+patience|n. 耐心；忍耐力
+patient|adj. 有耐心的 n. 病人
+pattern|n. 圖案；模式；規律
+pause|v./n. 暫停；停頓
+pay|v. 支付；付出代價 n. 薪水
+payment|n. 付款；報酬
+peace|n. 和平；平靜
+peaceful|adj. 和平的；寧靜的
+peak|n. 山峰；頂峰
+pen|n. 鋼筆；原子筆
+penalty|n. 懲罰；罰款
+pencil|n. 鉛筆
+people|n. 人們；民族
+per|prep. 每；依照
+perceive|v. 察覺；感知；理解
+percent|n. 百分比
+perfect|adj. 完美的 v. 使完美
+perform|v. 執行；表演；表現
+performance|n. 表演；表現；性能
+perhaps|adv. 也許；大概
+period|n. 時期；句號；週期
+permanent|adj. 永久的；常設的
+permission|n. 允許；許可
+permit|v. 允許 n. 許可證
+person|n. 人；個人
+personal|adj. 個人的；私人的
+personality|n. 個性；人格
+persuade|v. 說服；勸說
+pet|n. 寵物
+phase|n. 階段；時期
+phenomenon|n. 現象；奇才
+philosophy|n. 哲學；人生觀
+phone|n. 電話 v. 打電話
+photo|n. 照片
+phrase|n. 片語；短語
+physical|adj. 身體的；物理的；物質的
+piano|n. 鋼琴
+pick|v. 挑選；採摘；撿起
+picture|n. 圖畫；照片；電影 v. 想像
+piece|n. 一片；一塊；作品
+pig|n. 豬
+pile|n. 一堆 v. 堆疊
+pill|n. 藥丸
+pilot|n. 飛行員；領航員 adj. 試點的
+pin|n. 別針；大頭針 v. 釘住
+pink|adj./n. 粉紅色的
+pipe|n. 管子；菸斗
+pitch|n. 音高；球場；推銷 v. 投擲
+pity|n. 同情；遺憾的事
+place|n. 地方；位置 v. 放置
+plain|adj. 清楚的；樸素的；坦白的 n. 平原
+plan|n./v. 計畫；設計圖
+plane|n. 飛機；平面
+planet|n. 行星
+plant|n. 植物；工廠 v. 種植
+plastic|n. 塑膠 adj. 塑膠的；可塑的
+plate|n. 盤子；金屬板
+platform|n. 月台；平台
+play|v. 玩；演奏；扮演 n. 戲劇
+player|n. 玩家；選手；播放器
+pleasant|adj. 令人愉快的；親切的
+please|interj. 請 v. 使高興
+pleasure|n. 愉快；樂趣
+plenty|n./pron. 充足；大量
+plot|n. 情節；陰謀；地塊 v. 密謀
+plus|prep./adj. 加上；正的
+pocket|n. 口袋 adj. 袖珍的
+poem|n. 詩
+poet|n. 詩人
+poetry|n. 詩歌（總稱）
+point|n. 點；要點；分數 v. 指向
+poison|n. 毒藥 v. 下毒
+police|n. 警方；警察
+policy|n. 政策；方針；保單
+polish|v. 擦亮；潤飾 n. 光澤
+polite|adj. 有禮貌的
+political|adj. 政治的
+politics|n. 政治；政治學
+pollute|v. 污染
+pool|n. 游泳池；水塘；共用資源
+poor|adj. 貧窮的；可憐的；差勁的
+pop|v. 爆開；突然出現 n. 流行音樂
+popular|adj. 受歡迎的；流行的；大眾的
+population|n. 人口；族群
+port|n. 港口；連接埠
+portion|n. 一部分；一份
+portrait|n. 肖像；描寫
+position|n. 位置；職位；立場
+positive|adj. 正面的；肯定的；陽性的
+possess|v. 擁有；支配
+possession|n. 擁有；財產
+possibility|n. 可能性
+possible|adj. 可能的
+post|n. 郵件；貼文；職位 v. 張貼；郵寄
+pot|n. 鍋；壺；盆栽
+potato|n. 馬鈴薯
+potential|adj. 潛在的 n. 潛力
+pound|n. 英鎊；磅 v. 猛擊
+pour|v. 倒；傾瀉
+poverty|n. 貧窮；缺乏
+powder|n. 粉末；火藥
+power|n. 力量；權力；電力
+powerful|adj. 強大的；有影響力的
+practical|adj. 實際的；實用的
+practice|n./v. 練習；實踐；慣例
+praise|v./n. 讚美；表揚
+pray|v. 祈禱；懇求
+precious|adj. 珍貴的；寶貴的
+precise|adj. 精確的；嚴謹的
+predict|v. 預測；預言
+prefer|v. 較喜歡；寧願
+pregnant|adj. 懷孕的
+prejudice|n. 偏見；成見
+prepare|v. 準備；預備
+presence|n. 出席；存在；風度
+present|adj. 出席的；現在的 n. 禮物；現在 v. 呈現
+preserve|v. 保存；保護；醃製
+president|n. 總統；校長；總裁
+press|v. 按壓；催促 n. 新聞界；出版社
+pressure|n. 壓力；壓迫
+pretend|v. 假裝；裝作
+pretty|adj. 漂亮的 adv. 相當地
+prevent|v. 預防；阻止
+previous|adj. 先前的；以前的
+price|n. 價格；代價
+pride|n. 驕傲；自尊心
+priest|n. 神父；牧師；祭司
+primary|adj. 主要的；初級的
+prime|adj. 首要的；最佳的 n. 全盛期
+prince|n. 王子
+princess|n. 公主
+principal|adj. 主要的 n. 校長；本金
+principle|n. 原則；原理
+print|v./n. 列印；印刷；印痕
+prior|adj. 先前的；優先的
+prison|n. 監獄
+prisoner|n. 囚犯；俘虜
+private|adj. 私人的；秘密的
+privilege|n. 特權；榮幸
+prize|n. 獎品；獎金
+probably|adv. 大概；很可能
+problem|n. 問題；難題
+procedure|n. 程序；步驟
+proceed|v. 繼續進行；前進
+process|n. 過程；程序 v. 處理
+produce|v. 生產；製造；出示 n. 農產品
+product|n. 產品；產物
+production|n. 生產；製作；作品
+profession|n. 職業；專業
+professional|adj. 專業的 n. 專業人士
+professor|n. 教授
+profile|n. 側面；個人簡介
+profit|n. 利潤；益處 v. 獲利
+program|n. 程式；節目；計畫
+progress|n./v. 進步；進展
+project|n. 專案；計畫 v. 投射；預測
+promise|v./n. 承諾；答應；希望
+promote|v. 促進；升遷；促銷
+prompt|adj. 迅速的 v. 促使 n. 提示詞
+proof|n. 證明；證據
+proper|adj. 適當的；正確的
+property|n. 財產；房地產；特性
+proportion|n. 比例；部分
+proposal|n. 提議；求婚
+propose|v. 提議；打算；求婚
+prospect|n. 前景；展望；可能性
+protect|v. 保護；防護
+protection|n. 保護
+protein|n. 蛋白質
+protest|v./n. 抗議；反對
+proud|adj. 驕傲的；自豪的
+prove|v. 證明；證實
+provide|v. 提供；供應
+province|n. 省份；領域
+psychological|adj. 心理的；心理學的
+psychology|n. 心理學；心理狀態
+public|adj. 公共的；公開的 n. 大眾
+publication|n. 出版物；發表
+publish|v. 出版；發表；公布
+pull|v./n. 拉；拖；拔
+punish|v. 懲罰；處罰
+pupil|n. 學生；瞳孔
+purchase|v./n. 購買
+pure|adj. 純淨的；單純的
+purple|adj./n. 紫色的
+purpose|n. 目的；意圖
+pursue|v. 追求；追捕；從事
+push|v./n. 推；敦促
+put|v. 放；擺；表達
+puzzle|n. 謎題；拼圖 v. 使困惑
+qualify|v. 使具有資格；合格
+quality|n. 品質；特質 adj. 優質的
+quantity|n. 數量；大量
+quarter|n. 四分之一；一刻鐘；街區
+queen|n. 女王；王后
+question|n. 問題；疑問 v. 質疑；訊問
+quick|adj. 快速的；敏捷的
+quiet|adj. 安靜的；平靜的
+quit|v. 放棄；辭職；離開
+quite|adv. 相當；完全
+quote|v./n. 引用；報價
+rabbit|n. 兔子
+race|n. 賽跑；種族 v. 競賽；疾馳
+radio|n. 收音機；無線電
+rail|n. 鐵軌；欄杆
+rain|n./v. 下雨；雨水
+raise|v. 舉起；提高；撫養；籌集
+range|n. 範圍；山脈 v. 變動；排列
+rank|n. 等級；軍階 v. 排名
+rapid|adj. 迅速的；急劇的
+rare|adj. 稀有的；罕見的；（牛排）三分熟的
+rate|n. 比率；速度；價格 v. 評價
+rather|adv. 相當；寧願；反而
+raw|adj. 生的；未加工的
+reach|v. 到達；伸手觸及 n. 範圍
+react|v. 反應；起化學反應
+reaction|n. 反應；反作用
+read|v. 閱讀；朗讀；解讀
+reader|n. 讀者；閱讀器
+reading|n. 閱讀；讀物
+ready|adj. 準備好的；樂意的
+real|adj. 真實的；真正的
+reality|n. 現實；真實
+realize|v. 領悟；意識到；實現
+really|adv. 真正地；確實
+reason|n. 原因；理性 v. 推理
+reasonable|adj. 合理的；公道的
+recall|v./n. 回憶起；召回
+receive|v. 收到；接待
+recent|adj. 最近的；近來的
+recently|adv. 最近；近來
+recognize|v. 認出；承認；賞識
+recommend|v. 推薦；建議
+record|n. 紀錄；唱片 v. 記錄；錄音
+recover|v. 恢復；康復；尋回
+red|adj./n. 紅色的
+reduce|v. 減少；降低
+refer|v. 提到；參考；轉介
+reflect|v. 反映；反射；深思
+reform|v./n. 改革；改良
+refuse|v. 拒絕 n. 垃圾
+regard|v. 看待；注視 n. 尊重；問候
+region|n. 地區；區域
+register|v./n. 登記；註冊
+regret|v./n. 後悔；遺憾
+regular|adj. 規律的；定期的；一般的
+regulation|n. 規則；法規
+reject|v. 拒絕；排斥
+relate|v. 相關；敘述；產生共鳴
+relation|n. 關係；親戚
+relationship|n. 關係；交往
+relative|adj. 相對的 n. 親戚
+relax|v. 放鬆；放寬
+release|v./n. 釋放；發布；發行
+relevant|adj. 相關的；切題的
+relief|n. 減輕；寬慰；救濟
+relieve|v. 減輕；緩解
+religion|n. 宗教；信仰
+religious|adj. 宗教的；虔誠的
+rely|v. 依賴；信賴
+remain|v. 保持；剩餘；停留
+remark|n./v. 評論；言論
+remarkable|adj. 非凡的；顯著的
+remember|v. 記得；記住
+remind|v. 提醒；使想起
+remote|adj. 遙遠的；偏僻的 n. 遙控器
+remove|v. 移除；脫掉；調動
+rent|n./v. 租金；租用
+repair|v./n. 修理；修補
+repeat|v./n. 重複
+replace|v. 取代；放回原處
+reply|v./n. 回覆；回答
+report|v./n. 報告；報導
+represent|v. 代表；象徵；描繪
+reputation|n. 名聲；聲譽
+request|n./v. 請求；要求
+require|v. 需要；要求；規定
+rescue|v./n. 營救；救援
+research|n./v. 研究；調查
+resemble|v. 像；類似
+reserve|v. 預約；保留 n. 儲備；保護區
+resident|n. 居民 adj. 居住的
+resist|v. 抵抗；抗拒
+resolve|v. 解決；決心 n. 決心
+resort|n. 度假勝地；手段 v. 訴諸
+resource|n. 資源；財力
+respect|n./v. 尊重；尊敬；方面
+respond|v. 回應；反應
+response|n. 回應；答覆
+responsibility|n. 責任；職責
+responsible|adj. 負責任的；有責任的
+rest|n. 休息；剩餘部分 v. 休息
+restaurant|n. 餐廳
+restore|v. 恢復；修復；歸還
+restrict|v. 限制；約束
+result|n. 結果；成績 v. 導致
+retain|v. 保留；記住
+retire|v. 退休；退下
+return|v./n. 返回；歸還；回報
+reveal|v. 揭露；顯示；透露
+revenge|n./v. 報復；復仇
+review|v./n. 複習；評論；審查
+revolution|n. 革命；旋轉
+reward|n./v. 獎賞；回報
+rhythm|n. 節奏；韻律
+rice|n. 米；米飯
+rich|adj. 富有的；豐富的；濃郁的
+rid|v. 使擺脫
+ride|v./n. 騎；搭乘
+ridiculous|adj. 荒謬的；可笑的
+right|adj. 正確的；右邊的 n. 權利 adv. 立刻
+ring|n. 戒指；圓環；鈴聲 v. 按鈴；打電話
+rise|v./n. 上升；起身；上漲
+risk|n./v. 風險；冒險
+rival|n. 競爭對手 adj. 競爭的
+river|n. 河流
+road|n. 道路；公路
+roar|v./n. 吼叫；咆哮
+rob|v. 搶劫；剝奪
+rock|n. 岩石；搖滾樂 v. 搖晃
+role|n. 角色；職責
+roll|v. 滾動；捲起 n. 捲；名單
+romantic|adj. 浪漫的；不切實際的
+roof|n. 屋頂；頂部
+room|n. 房間；空間
+root|n. 根；根源 v. 生根
+rope|n. 繩索
+rose|n. 玫瑰花
+rough|adj. 粗糙的；粗略的；艱難的
+round|adj. 圓的 adv./prep. 周圍 n. 一輪
+route|n. 路線；途徑
+routine|n. 例行公事 adj. 日常的
+row|n. 一排；划船 v. 划船
+royal|adj. 皇室的；高貴的
+rub|v. 摩擦；擦拭
+rude|adj. 粗魯的；無禮的
+ruin|v./n. 毀滅；廢墟
+rule|n. 規則；統治 v. 統治；裁定
+run|v. 跑；經營；運作 n. 奔跑
+rural|adj. 鄉村的；農村的
+rush|v./n. 衝；倉促
+sad|adj. 悲傷的；難過的
+safe|adj. 安全的 n. 保險箱
+safety|n. 安全；平安
+sail|v. 航行 n. 帆
+sake|n. 緣故；利益
+salary|n. 薪水
+sale|n. 銷售；拍賣
+salt|n. 鹽
+same|adj./pron. 相同的
+sample|n. 樣本；試聽 v. 品嚐；抽樣
+sand|n. 沙子；沙灘
+satisfy|v. 使滿意；滿足
+save|v. 拯救；節省；儲存
+say|v. 說；表明
+scale|n. 規模；比例尺；天平；魚鱗
+scandal|n. 醜聞
+scar|n. 傷疤；創傷
+scare|v./n. 驚嚇；恐懼
+scene|n. 現場；場景；風景
+scenery|n. 風景；佈景
+schedule|n. 時間表；進度表 v. 排定
+scheme|n. 計畫；陰謀
+scholar|n. 學者
+school|n. 學校；學派
+science|n. 科學
+scientific|adj. 科學的
+scientist|n. 科學家
+scope|n. 範圍；眼界
+score|n. 分數；樂譜 v. 得分
+scream|v./n. 尖叫；吶喊
+screen|n. 螢幕；屏風 v. 篩選；放映
+script|n. 劇本；手稿；腳本
+sea|n. 海洋
+search|v./n. 搜尋；搜查
+season|n. 季節；一季 v. 調味
+seat|n. 座位 v. 使就座
+second|num./adj. 第二 n. 秒
+secret|n. 秘密；秘訣 adj. 秘密的
+secretary|n. 秘書；部長
+section|n. 部分；章節；區域
+sector|n. 部門；領域；扇形
+secure|adj. 安全的；穩固的 v. 獲得；固定
+security|n. 安全；保全；抵押品
+see|v. 看見；理解；會面
+seed|n. 種子；萌芽
+seek|v. 尋找；尋求；企圖
+seem|v. 似乎；好像
+seize|v. 抓住；奪取；沒收
+seldom|adv. 很少；難得
+select|v. 選擇；挑選 adj. 精選的
+self|n. 自己；自我
+sell|v. 賣；銷售
+send|v. 寄送；派遣；發送
+senior|adj. 年長的；資深的 n. 前輩
+sense|n. 感覺；感官；道理 v. 察覺
+sensible|adj. 明智的；合理的
+sensitive|adj. 敏感的；體貼的
+sentence|n. 句子；判決 v. 宣判
+separate|adj. 分開的 v. 分離；區分
+sequence|n. 順序；一連串
+series|n. 系列；連續劇
+serious|adj. 嚴肅的；嚴重的；認真的
+servant|n. 僕人；公務員
+serve|v. 服務；端上；服役
+service|n. 服務；公共設施
+session|n. 會議；一段時間
+set|v. 設置；日落 n. 一套 adj. 固定的
+settle|v. 解決；定居；安頓
+several|adj./pron. 幾個的；數個
+severe|adj. 嚴重的；嚴厲的；劇烈的
+sex|n. 性別；性
+shade|n. 陰涼處；色調 v. 遮蔽
+shadow|n. 影子；陰影
+shake|v./n. 搖動；發抖；握手
+shall|v. 將要；應該
+shallow|adj. 淺的；膚淺的
+shame|n. 羞恥；遺憾的事 v. 使蒙羞
+shape|n. 形狀；狀態 v. 塑造
+share|v. 分享；分擔 n. 份額；股份
+sharp|adj. 鋒利的；敏銳的；急劇的
+she|pron. 她
+shed|v. 脫落；流（淚/血） n. 小屋
+sheep|n. 綿羊
+sheet|n. 床單；一張紙；薄片
+shelf|n. 書架；架子
+shell|n. 貝殼；外殼；砲彈
+shelter|n. 庇護所；遮蔽 v. 庇護
+shift|v./n. 轉移；輪班；變換
+shine|v. 閃耀；照耀 n. 光澤
+ship|n. 船艦 v. 運送
+shirt|n. 襯衫
+shock|n./v. 震驚；休克；電擊
+shoe|n. 鞋子
+shoot|v. 射擊；拍攝；飛馳
+shop|n. 商店 v. 購物
+shore|n. 岸邊；海濱
+short|adj. 短的；矮的；缺乏的
+shot|n. 射擊；鏡頭；嘗試
+should|v. 應該；可能
+shoulder|n. 肩膀 v. 肩負
+shout|v./n. 喊叫；呼喊
+show|v. 顯示；展示；表明 n. 表演；節目
+shower|n. 淋浴；陣雨
+shut|v. 關閉 adj. 關閉的
+shy|adj. 害羞的；膽怯的
+sick|adj. 生病的；厭煩的
+side|n. 側面；一邊；立場
+sigh|v./n. 嘆氣；嘆息
+sight|n. 視力；景象；視野
+sign|n. 跡象；標誌；手勢 v. 簽名
+signal|n. 信號；暗號 v. 發信號
+signature|n. 簽名；特徵
+significance|n. 重要性；意義
+significant|adj. 重大的；顯著的
+silence|n. 沉默；寂靜 v. 使安靜
+silent|adj. 沉默的；無聲的
+silk|n. 絲綢
+silly|adj. 愚蠢的；傻氣的
+silver|n./adj. 銀；銀色的
+similar|adj. 相似的；類似的
+simple|adj. 簡單的；樸素的
+simply|adv. 僅僅；簡直；簡單地
+sin|n. 罪惡；過失 v. 犯罪
+since|prep./conj./adv. 自從；因為
+sincere|adj. 真誠的；誠摯的
+sing|v. 唱歌
+single|adj. 單一的；單身的 n. 單曲
+sink|v. 下沉；陷入 n. 水槽
+sir|n. 先生；長官
+sister|n. 姊妹
+sit|v. 坐；位於
+site|n. 地點；網站
+situation|n. 情況；處境；形勢
+size|n. 尺寸；大小
+skill|n. 技巧；技能
+skin|n. 皮膚；外皮
+skirt|n. 裙子
+sky|n. 天空
+slave|n. 奴隸
+sleep|v./n. 睡眠；睡覺
+sleeve|n. 袖子
+slice|n. 薄片 v. 切片
+slide|v. 滑動；溜走 n. 滑梯；投影片
+slight|adj. 輕微的；纖細的
+slip|v. 滑倒；溜走；疏忽 n. 紙條；小錯誤
+slope|n. 斜坡；坡度 v. 傾斜
+slow|adj. 慢的 v. 放慢
+small|adj. 小的；微小的
+smart|adj. 聰明的；時髦的；智慧型的
+smell|v./n. 聞；氣味
+smile|v./n. 微笑
+smoke|n. 煙霧 v. 抽菸；冒煙
+smooth|adj. 光滑的；順利的 v. 撫平
+snake|n. 蛇
+snow|n./v. 雪；下雪
+so|adv./conj. 如此；所以
+soap|n. 肥皂
+social|adj. 社會的；社交的
+society|n. 社會；社團
+soft|adj. 柔軟的；輕柔的
+soil|n. 土壤；國土 v. 弄髒
+soldier|n. 士兵；軍人
+solid|adj. 固體的；堅固的；可靠的
+solution|n. 解決方案；溶液
+solve|v. 解決；解答；偵破
+some|adj./pron. 一些；某個
+somebody|pron. 某人；重要人物
+somehow|adv. 不知怎麼地；以某種方式
+someone|pron. 某人
+something|pron. 某事；某物
+sometimes|adv. 有時
+somewhat|adv. 有點；稍微
+somewhere|adv. 在某處
+son|n. 兒子
+song|n. 歌曲
+soon|adv. 很快；不久
+sorry|adj. 抱歉的；難過的
+sort|n. 種類 v. 分類；整理
+soul|n. 靈魂；心靈
+sound|n. 聲音 v. 聽起來 adj. 健全的
+soup|n. 湯
+source|n. 來源；源頭
+south|n./adj./adv. 南方
+space|n. 空間；太空；空白
+spare|adj. 多餘的；備用的 v. 抽出；饒恕
+speak|v. 說話；演講
+speaker|n. 講者；聲優；揚聲器
+special|adj. 特別的；專門的
+species|n. 物種；種類
+specific|adj. 具體的；特定的
+speech|n. 演講；言語；語音
+speed|n. 速度 v. 加速；超速
+spell|v. 拼寫 n. 咒語；一陣子
+spend|v. 花費（時間/金錢）；度過
+spirit|n. 精神；靈魂；烈酒
+spiritual|adj. 精神的；心靈的
+spite|n. 惡意；怨恨
+split|v./n. 分裂；分開
+spoil|v. 寵壞；破壞；變質
+sport|n. 運動
+spot|n. 地點；斑點；現場 v. 發現；認出
+spread|v./n. 散佈；展開；蔓延
+spring|n. 春天；泉水；彈簧 v. 跳躍
+spy|n. 間諜 v. 暗中監視
+square|n. 正方形；廣場 adj. 正方形的
+squeeze|v./n. 擠壓；榨取
+stable|adj. 穩定的 n. 馬廄
+staff|n. 全體職員；權杖
+stage|n. 舞台；階段 v. 上演
+stain|n. 污漬；污點 v. 沾污
+stair|n. 樓梯
+stamp|n. 郵票；印章 v. 跺腳；蓋章
+stand|v. 站立；忍受；代表 n. 立場；攤位
+standard|n. 標準；水準 adj. 標準的
+star|n. 星星；明星 v. 主演
+stare|v./n. 凝視；盯著看
+start|v./n. 開始；出發；驚跳
+state|n. 狀態；國家；州 v. 陳述
+statement|n. 陳述；聲明；帳單
+station|n. 車站；電台；崗位
+statistic|n. 統計數據
+status|n. 地位；狀態；身分
+stay|v./n. 停留；保持；住宿
+steady|adj. 穩定的；平穩的
+steal|v. 偷竊；悄悄移動
+steam|n. 蒸汽 v. 蒸；冒蒸汽
+steel|n. 鋼鐵
+steep|adj. 陡峭的；急劇的
+step|n. 腳步；步驟；台階 v. 踩；跨步
+stick|n. 棍棒；手杖 v. 刺；黏貼；卡住
+stiff|adj. 僵硬的；生硬的
+still|adv. 仍然；更 adj. 靜止的
+stir|v. 攪拌；激起；微動
+stock|n. 庫存；股票；湯底
+stomach|n. 胃；肚子
+stone|n. 石頭；寶石
+stop|v./n. 停止；阻止；車站
+store|n. 商店；儲備 v. 儲存
+storm|n. 暴風雨；風波
+story|n. 故事；樓層；報導
+straight|adj./adv. 直的；直接地；坦率地
+strain|n. 壓力；拉傷；品種 v. 拉緊
+strange|adj. 奇怪的；陌生的
+stranger|n. 陌生人
+strategy|n. 策略；戰略
+stream|n. 小溪；水流；串流
+street|n. 街道
+strength|n. 力量；優勢；強度
+stress|n. 壓力；重音 v. 強調
+stretch|v./n. 伸展；延伸；一段時間
+strict|adj. 嚴格的；嚴謹的
+strike|v. 罷工；打擊；突然想到 n. 罷工
+string|n. 細繩；琴弦；一串
+strip|v. 剝去；脫光 n. 長條
+stroke|n. 筆畫；中風；撫摸 v. 輕撫
+strong|adj. 強壯的；強烈的；堅固的
+structure|n. 結構；建築物 v. 組織
+struggle|v./n. 掙扎；奮鬥；搏鬥
+student|n. 學生
+study|v./n. 學習；研究；書房
+stuff|n. 東西；材料 v. 塞滿
+stupid|adj. 愚蠢的
+style|n. 風格；樣式；文體
+subject|n. 主題；科目；主詞；受試者
+submit|v. 提交；屈服
+substance|n. 物質；實質；主旨
+substantial|adj. 大量的；實質的
+substitute|n. 替代品 v. 代替
+subtle|adj. 微妙的；細膩的；敏銳的
+succeed|v. 成功；繼承
+success|n. 成功
+successful|adj. 成功的
+such|adj./pron. 這樣的；如此的
+sudden|adj. 突然的
+suddenly|adv. 突然地
+suffer|v. 遭受；受苦；患病
+sufficient|adj. 足夠的；充分的
+sugar|n. 糖
+suggest|v. 建議；暗示；表明
+suggestion|n. 建議；暗示
+suicide|n. 自殺
+suit|n. 西裝；套裝；訴訟 v. 適合
+suitable|adj. 合適的；適宜的
+sum|n. 總和；金額 v. 總結
+summer|n. 夏天
+sun|n. 太陽；陽光
+super|adj. 極好的；超級的
+superior|adj. 優越的；上級的 n. 上司
+supply|v./n. 供應；補給品
+support|v./n. 支持；支撐；撫養
+suppose|v. 假設；認為；應該
+sure|adj. 確信的；一定的 adv. 當然
+surface|n. 表面；外表 v. 浮出水面
+surgery|n. 外科手術
+surprise|n./v. 驚訝；驚喜
+surround|v. 包圍；環繞
+survey|n./v. 調查；測量；審視
+survive|v. 倖存；挺過
+suspect|n. 嫌疑犯 v. 懷疑；猜想
+suspicion|n. 懷疑；猜疑
+suspicious|adj. 可疑的；多疑的
+sustain|v. 維持；支撐；遭受
+swallow|v. 吞嚥；忍受 n. 燕子
+swear|v. 發誓；咒罵
+sweat|n. 汗水 v. 流汗
+sweep|v. 打掃；席捲
+sweet|adj. 甜的；親切的 n. 糖果
+swim|v./n. 游泳
+swing|v./n. 搖擺；鞦韆
+switch|v./n. 切換；開關
+symbol|n. 象徵；符號
+sympathy|n. 同情；共鳴
+symptom|n. 症狀；徵兆
+system|n. 系統；制度；體系
+table|n. 桌子；表格
+tail|n. 尾巴；尾部
+take|v. 拿；帶走；花費；採取
+tale|n. 故事；傳說
+talent|n. 天賦；人才
+talk|v./n. 說話；談話；演講
+tall|adj. 高的
+tap|v. 輕拍；利用 n. 水龍頭
+tape|n. 膠帶；錄音帶
+target|n. 目標；靶子 v. 瞄準
+task|n. 任務；工作
+taste|n. 味道；品味 v. 品嚐；嘗起來
+tax|n. 稅金 v. 課稅
+tea|n. 茶；茶葉
+teach|v. 教導；教授
+teacher|n. 教師
+team|n. 團隊；隊伍
+tear|n. 眼淚 v. 撕裂
+technical|adj. 技術的；專業的
+technique|n. 技巧；技術
+technology|n. 科技；技術
+teenager|n. 青少年
+telephone|n. 電話
+television|n. 電視
+tell|v. 告訴；講述；分辨
+temper|n. 脾氣；性情
+temperature|n. 溫度；體溫
+temple|n. 寺廟；太陽穴
+temporary|adj. 暫時的；臨時的
+tempt|v. 誘惑；吸引
+tend|v. 傾向於；照料
+tendency|n. 趨勢；傾向
+tender|adj. 溫柔的；嫩的；疼痛的
+tense|adj. 緊張的；拉緊的 n. 時態
+tension|n. 緊張；張力
+tent|n. 帳篷
+term|n. 術語；學期；任期；條款
+terrible|adj. 可怕的；極糟的
+territory|n. 領土；領域
+terror|n. 恐怖；驚恐
+test|n./v. 測驗；測試；檢驗
+text|n. 文本；正文；課文
+than|conj./prep. 比
+thank|v. 感謝
+that|pron./adj./conj. 那個；如此
+the|art. 這；那（定冠詞）
+theater|n. 戲院；劇場
+their|pron./adj. 他們的
+them|pron. 他們（受格）
+theme|n. 主題；旋律
+themselves|pron. 他們自己
+then|adv. 當時；然後；那麼
+theory|n. 理論；學說；推測
+there|adv. 在那裡
+therefore|adv. 因此；所以
+these|pron./adj. 這些
+they|pron. 他們
+thick|adj. 厚的；濃密的
+thief|n. 小偷；竊賊
+thin|adj. 薄的；瘦的；稀薄的
+thing|n. 事物；東西；事情
+think|v. 想；認為；思考
+third|num./adj. 第三 n. 三分之一
+thirsty|adj. 口渴的；渴望的
+this|pron./adj. 這個
+thorough|adj. 徹底的；周詳的
+those|pron./adj. 那些
+though|conj./adv. 雖然；不過
+thought|n. 想法；思考
+thousand|num./n. 一千
+thread|n. 線；線索；討論串
+threat|n. 威脅；凶兆
+threaten|v. 威脅；恐嚇
+throat|n. 喉嚨；咽喉
+through|prep./adv. 穿過；透過；完成
+throughout|prep./adv. 遍及；自始至終
+throw|v. 投；擲；扔
+thumb|n. 拇指
+thus|adv. 因此；如此
+ticket|n. 票；罰單
+tide|n. 潮汐；潮流
+tidy|adj. 整潔的 v. 整理
+tie|v. 綁；繫；打成平手 n. 領帶；關係
+tight|adj./adv. 緊的；緊密地
+till|prep./conj. 直到
+time|n. 時間；時代；次數 v. 計時
+tiny|adj. 極小的；微小的
+tip|n. 尖端；小費；秘訣 v. 傾倒
+tired|adj. 疲倦的；厭倦的
+title|n. 標題；書名；頭銜
+to|prep. 向；到；為了
+tobacco|n. 菸草
+today|adv./n. 今天；現今
+toe|n. 腳趾
+together|adv. 一起；共同
+toilet|n. 廁所；馬桶
+tolerate|v. 容忍；忍受
+tomorrow|adv./n. 明天
+tone|n. 語氣；音調；色調
+tongue|n. 舌頭；語言
+tonight|adv./n. 今晚
+too|adv. 也；太過
+tool|n. 工具；手段
+tooth|n. 牙齒
+top|n. 頂部；首位 adj. 最高的
+topic|n. 主題；話題
+total|adj. 總計的；完全的 n. 總數
+touch|v./n. 觸摸；感動；聯繫
+tough|adj. 堅韌的；困難的；強硬的
+tour|n./v. 旅遊；巡迴
+toward|prep. 朝向；對於
+tower|n. 塔；高樓
+town|n. 城鎮
+toy|n. 玩具
+trace|n. 痕跡；微量 v. 追蹤；追溯
+track|n. 軌道；足跡；曲目 v. 追蹤
+trade|n./v. 貿易；交易；行業
+tradition|n. 傳統；慣例
+traditional|adj. 傳統的
+traffic|n. 交通；流量
+tragedy|n. 悲劇；慘案
+trail|n. 小徑；痕跡 v. 拖；追蹤
+train|n. 火車 v. 訓練；培養
+training|n. 訓練；培訓
+transfer|v./n. 轉移；轉帳；轉車
+transform|v. 轉變；改造
+translate|v. 翻譯；轉化
+transport|v./n. 運輸；交通工具
+trap|n. 陷阱；圈套 v. 誘捕；困住
+travel|v./n. 旅行；行進
+treasure|n. 財寶；珍品 v. 珍惜
+treat|v. 對待；治療；款待 n. 樂事；請客
+treatment|n. 治療；對待；處理
+tree|n. 樹木
+tremble|v./n. 發抖；顫抖
+trend|n. 趨勢；潮流
+trial|n. 審判；試驗；考驗
+trick|n. 詭計；訣竅；惡作劇 v. 欺騙
+trip|n. 旅行；絆倒 v. 絆倒
+triumph|n./v. 勝利；凱旋
+troop|n. 軍隊；一群
+trouble|n. 麻煩；煩惱 v. 使困擾
+truck|n. 卡車
+true|adj. 真實的；忠誠的
+truly|adv. 真正地；真誠地
+trust|n./v. 信任；信賴；委託
+truth|n. 真相；真理；事實
+try|v./n. 嘗試；努力；審訊
+tube|n. 管子；地鐵
+tune|n. 曲調 v. 調音；調整
+tunnel|n. 隧道；地道
+turn|v. 轉動；翻頁；變成 n. 輪流；轉彎
+twice|adv. 兩次；兩倍
+twist|v./n. 扭轉；曲折；劇情反轉
+type|n. 類型；字體 v. 打字
+typical|adj. 典型的；代表性的
+ugly|adj. 醜陋的；險惡的
+ultimate|adj. 最終的；極致的
+umbrella|n. 雨傘
+unable|adj. 不能的；不會的
+uncle|n. 叔叔；伯父；舅舅
+unconscious|adj. 無意識的；昏迷的
+under|prep./adv. 在…下面；在…控制下
+undergo|v. 經歷；承受
+understand|v. 理解；明白
+understanding|n. 理解；諒解 adj. 體諒的
+undertake|v. 承擔；著手進行
+undo|v. 復原；解開
+unexpected|adj. 出乎意料的；突如其來的
+unfortunate|adj. 不幸的；遺憾的
+unhappy|adj. 不快樂的；不滿的
+uniform|n. 制服 adj. 一致的
+union|n. 工會；聯盟；結合
+unique|adj. 獨特的；唯一的
+unit|n. 單位；單元；部隊
+unite|v. 團結；聯合
+universal|adj. 普遍的；全世界的
+universe|n. 宇宙；萬物
+university|n. 大學
+unknown|adj. 未知的；無名的
+unless|conj. 除非；如果不
+unlike|prep. 不像 adj. 不同的
+unlikely|adj. 不太可能的
+until|prep./conj. 直到…為止
+unusual|adj. 不尋常的；獨特的
+up|adv./prep. 向上；起床；結束
+upon|prep. 在…之上；一…就
+upper|adj. 上面的；較高的
+upset|adj. 心煩的；難過的 v. 打翻；使心煩
+upstairs|adv./adj. 在樓上
+urban|adj. 都市的；城市的
+urge|v. 催促；力勸 n. 強烈衝動
+urgent|adj. 緊急的；迫切的
+us|pron. 我們（受格）
+use|v./n. 使用；用途
+used|adj. 習慣的；二手的
+useful|adj. 有用的；有益的
+user|n. 使用者
+usual|adj. 通常的；慣常的
+usually|adv. 通常；一般
+utter|v. 發出聲音；說出 adj. 完全的
+vacation|n. 假期；休假
+vague|adj. 模糊的；含糊的
+vain|adj. 徒勞的；愛慕虛榮的
+valid|adj. 有效的；正當的
+valley|n. 山谷；溪谷
+valuable|adj. 有價值的；貴重的
+value|n. 價值；價值觀 v. 重視；估價
+vanish|v. 突然消失；絕跡
+variety|n. 多樣性；種類
+various|adj. 各種各樣的
+vary|v. 變化；有所不同
+vast|adj. 廣闊的；龐大的
+vegetable|n. 蔬菜
+vehicle|n. 車輛；交通工具
+venture|n./v. 冒險；創投
+version|n. 版本；說法
+very|adv. 非常 adj. 正是；恰好的
+vessel|n. 船隻；容器；血管
+victim|n. 受害者；罹難者
+victory|n. 勝利
+video|n. 影片；視訊
+view|n. 視野；風景；觀點 v. 觀看
+village|n. 村莊
+villain|n. 反派角色；惡棍
+violence|n. 暴力；劇烈
+violent|adj. 暴力的；猛烈的
+virtue|n. 美德；優點
+visible|adj. 看得見的；明顯的
+vision|n. 視力；視野；遠見；幻象
+visit|v./n. 拜訪；參觀
+visitor|n. 訪客；遊客
+visual|adj. 視覺的
+vital|adj. 至關重要的；充滿活力的
+vivid|adj. 生動的；鮮明的
+vocabulary|n. 詞彙；字彙量
+voice|n. 聲音；語音；發言權 v. 表達
+volume|n. 音量；體積；冊/卷
+volunteer|n. 志工 v. 自願
+vote|v./n. 投票；表決
+voyage|n./v. 航行；遠航
+wage|n. 工資 v. 發動（戰爭/運動）
+wait|v./n. 等待；服侍
+wake|v. 醒來；喚醒
+walk|v./n. 走路；散步
+wall|n. 牆壁；圍牆
+wander|v. 徘徊；漫步；走神
+want|v./n. 想要；需要；缺乏
+war|n. 戰爭
+warm|adj. 溫暖的；熱情的 v. 變暖
+warn|v. 警告；提醒
+warning|n. 警告；預警
+wash|v./n. 洗滌；沖刷
+waste|v./n. 浪費；廢物 adj. 荒廢的
+watch|v. 觀看；注視；照看 n. 手錶
+water|n. 水 v. 澆水
+wave|n. 波浪；揮手 v. 揮手；波動
+way|n. 道路；方法；方式
+we|pron. 我們
+weak|adj. 虛弱的；微弱的
+wealth|n. 財富；豐富
+weapon|n. 武器
+wear|v. 穿著；佩戴；磨損
+weather|n. 天氣；氣象
+wedding|n. 婚禮
+week|n. 星期；週
+weekend|n. 週末
+weigh|v. 稱重；權衡
+weight|n. 重量；體重；重要性
+welcome|v./n./adj./interj. 歡迎
+well|adv. 好地 adj. 健康的 n. 水井
+west|n./adj./adv. 西方
+wet|adj. 潮濕的；下雨的
+what|pron./adj. 什麼
+whatever|pron./adj. 無論什麼
+wheel|n. 輪子；方向盤
+when|adv./conj. 何時；當…時
+whenever|conj. 無論何時
+where|adv./conj. 在哪裡
+whereas|conj. 然而；鑑於
+wherever|conj. 無論在哪裡
+whether|conj. 是否；不管
+which|pron./adj. 哪一個
+while|conj. 當…時；然而 n. 一會兒
+whisper|v./n. 低語；耳語；沙沙聲
+white|adj./n. 白色的
+who|pron. 誰
+whole|adj. 全部的；完整的 n. 整體
+whom|pron. 誰（受格）
+whose|pron./adj. 誰的
+why|adv. 為什麼
+wide|adj. 寬闊的；廣泛的 adv. 充分地
+widow|n. 寡婦
+wife|n. 妻子
+wild|adj. 野生的；狂野的 n. 荒野
+will|v. 將要；願意 n. 意志；遺囑
+willing|adj. 願意的；樂意的
+win|v. 贏得；獲勝 n. 勝利
+wind|n. 風 v. 纏繞；上發條
+window|n. 窗戶；視窗
+wine|n. 葡萄酒；酒
+wing|n. 翅膀；側翼
+winter|n. 冬天
+wipe|v./n. 擦拭；抹去
+wire|n. 電線；金屬絲 v. 接線
+wisdom|n. 智慧；明智
+wise|adj. 明智的；博學的
+wish|v./n. 希望；祝願；願望
+with|prep. 和…一起；用；隨著
+withdraw|v. 撤回；提款；退出
+within|prep./adv. 在…之內
+without|prep. 沒有；缺乏
+witness|n. 目擊者；證人 v. 目擊；見證
+woman|n. 女人；女性
+wonder|v. 想知道；感到驚奇 n. 奇蹟；驚奇
+wonderful|adj. 精彩的；極好的
+wood|n. 木頭；樹林(woods)
+wooden|adj. 木頭的；呆板的
+word|n. 單字；話語；消息
+work|v./n. 工作；運作；作品
+worker|n. 工人；工作者
+world|n. 世界；領域
+worry|v./n. 擔心；煩惱
+worse|adj./adv. 更糟的
+worship|v./n. 崇拜；敬仰
+worst|adj./adv./n. 最糟的
+worth|adj. 值得的 n. 價值
+worthy|adj. 值得的；配得上的
+would|v. 將會；願意；過去常
+wound|n. 傷口 v. 使受傷
+wrap|v. 包裝；裹住 n. 披肩
+wrist|n. 手腕
+write|v. 寫；寫作；撰寫
+writer|n. 作家；作者
+writing|n. 寫作；文字；作品
+wrong|adj. 錯誤的；不道德的 n. 冤屈
+yard|n. 院子；碼
+year|n. 年；歲
+yellow|adj./n. 黃色的
+yes|adv./n. 是的
+yesterday|adv./n. 昨天
+yet|adv. 還（未）；已經 conj. 然而
+yield|v. 產生；屈服；讓路 n. 產量
+you|pron. 你；你們
+young|adj. 年輕的 n. 年輕人
+your|pron./adj. 你的；你們的
+yourself|pron. 你自己
+youth|n. 青春；年輕人
+zero|num./n. 零
+zone|n. 區域；地帶
+`;
+
+        const JA_DICT_RAW = `
+私|わたし|[代] 我
+僕|ぼく|[代] 我（男性常用）
+俺|おれ|[代] 我；老子（男性口語）
+あなた|あなた|[代] 你；您
+彼|かれ|[代] 他；男朋友
+彼女|かのじょ|[代] 她；女朋友
+私たち|わたしたち|[代] 我們
+みんな|みんな|[代・名] 大家；全部
+誰|だれ|[代] 誰
+何|なに／なん|[代] 什麼
+どこ|どこ|[代] 哪裡
+いつ|いつ|[代] 什麼時候
+なぜ|なぜ|[副] 為什麼
+どうして|どうして|[副] 為什麼；怎麼會
+どう|どう|[副] 如何；怎麼樣
+これ|これ|[代] 這個
+それ|それ|[代] 那個
+あれ|あれ|[代] 那個（遠處）
+どれ|どれ|[代] 哪一個
+ここ|ここ|[代] 這裡
+そこ|そこ|[代] 那裡
+あそこ|あそこ|[代] 那裡（遠處）
+今|いま|[名] 現在
+今日|きょう|[名] 今天
+昨日|きのう|[名] 昨天
+明日|あした／あす|[名] 明天
+毎日|まいにち|[名・副] 每天
+朝|あさ|[名] 早晨；早上
+昼|ひる|[名] 中午；白天
+夜|よる|[名] 夜晚
+晩|ばん|[名] 晚上
+時間|じかん|[名] 時間
+時計|とけい|[名] 時鐘；手錶
+分|ふん／ぷん|[名] 分鐘
+秒|びょう|[名] 秒
+年|とし／ねん|[名] 年；年齡
+月|つき／がつ|[名] 月亮；月份
+日|ひ／にち|[名] 日子；太陽
+週間|しゅうかん|[名] 星期；週
+春|はる|[名] 春天
+夏|なつ|[名] 夏天
+秋|あき|[名] 秋天
+冬|ふゆ|[名] 冬天
+天気|てんき|[名] 天氣
+雨|あめ|[名] 雨
+雪|ゆき|[名] 雪
+風|かぜ|[名] 風
+空|そら|[名] 天空
+雲|くも|[名] 雲
+星|ほし|[名] 星星
+太陽|たいよう|[名] 太陽
+海|うみ|[名] 大海
+山|やま|[名] 山
+川|かわ|[名] 河流
+森|もり|[名] 森林
+花|はな|[名] 花朵
+木|き|[名] 樹木
+水|みず|[名] 水
+火|ひ|[名] 火
+土|つち|[名] 泥土
+石|いし|[名] 石頭
+人|ひと|[名] 人；人類
+人間|にんげん|[名] 人類；人品
+男|おとこ|[名] 男人
+女|おんな|[名] 女人
+子供|こども|[名] 小孩
+大人|おとな|[名] 大人；成年人
+家族|かぞく|[名] 家人；家庭
+父|ちち|[名] 父親（自稱）
+お父さん|おとうさん|[名] 父親；爸爸
+母|はは|[名] 母親（自稱）
+お母さん|おかあさん|[名] 母親；媽媽
+兄|あに|[名] 哥哥（自稱）
+姉|あね|[名] 姊姊（自稱）
+弟|おとうと|[名] 弟弟
+妹|いもうと|[名] 妹妹
+友達|ともだち|[名] 朋友
+先生|せんせい|[名] 老師；醫生；先生
+生徒|せいと|[名] 學生
+学生|がくせい|[名] 學生（大學生等）
+医者|いしゃ|[名] 醫生
+警察|けいさつ|[名] 警察；警方
+刑事|けいじ|[名] 刑警
+探偵|たんてい|[名] 偵探
+犯人|はんにん|[名] 犯人；兇手
+被害者|ひがいしゃ|[名] 受害者
+容疑者|ようぎしゃ|[名] 嫌疑犯
+目撃者|もくげきしゃ|[名] 目擊者
+証人|しょうにん|[名] 證人
+証拠|しょうこ|[名] 證據
+事件|じけん|[名] 事件；案件
+殺人|さつじん|[名] 殺人
+謎|なぞ|[名] 謎團；秘密
+推理|すいり|[名・他動] 推理
+秘密|ひみつ|[名・形動] 秘密
+嘘|うそ|[名] 謊言
+真実|しんじつ|[名] 真相；真實
+事実|じじつ|[名] 事實
+理由|りゆう|[名] 理由
+原因|げんいん|[名] 原因
+結果|けっか|[名] 結果
+目的|もくてき|[名] 目的
+方法|ほうほう|[名] 方法
+問題|もんだい|[名] 問題；題目
+答え|こたえ|[名] 答案；回答
+質問|しつもん|[名・他動] 提問；問題
+話|はなし|[名] 談話；故事
+物語|ものがたり|[名] 故事；傳說
+小説|しょうせつ|[名] 小說
+本|ほん|[名] 書本
+読書|どくしょ|[名・自動] 閱讀；讀書
+言葉|ことば|[名] 語言；詞語；話語
+文字|もじ|[名] 文字
+名前|なまえ|[名] 名字
+意味|いみ|[名・他動] 意思；意義
+手紙|てがみ|[名] 信件
+電話|でんわ|[名・自動] 電話
+新聞|しんぶん|[名] 報紙
+写真|しゃしん|[名] 照片
+絵|え|[名] 圖畫；畫作
+音楽|おんがく|[名] 音樂
+歌|うた|[名] 歌曲
+映画|えいが|[名] 電影
+学校|がっこう|[名] 學校
+教室|きょうしつ|[名] 教室
+図書館|としょかん|[名] 圖書館
+病院|びょういん|[名] 醫院
+銀行|ぎんこう|[名] 銀行
+駅|えき|[名] 車站
+電車|でんしゃ|[名] 電車；火車
+車|くるま|[名] 汽車；車輛
+飛行機|ひこうき|[名] 飛機
+船|ふね|[名] 船
+道|みち|[名] 道路；途徑
+橋|はし|[名] 橋樑
+店|みせ|[名] 商店
+会社|かいしゃ|[名] 公司
+仕事|しごと|[名・自動] 工作
+家|いえ／うち|[名] 房子；家
+部屋|へや|[名] 房間
+窓|まど|[名] 窗戶
+ドア|ドア|[名] 門
+鍵|かぎ|[名] 鑰匙；鎖
+机|つくえ|[名] 桌子
+椅子|いす|[名] 椅子
+ベッド|ベッド|[名] 床
+鏡|かがみ|[名] 鏡子
+箱|はこ|[名] 盒子
+袋|ふくろ|[名] 袋子
+傘|かさ|[名] 雨傘
+鞄|かばん|[名] 皮包；書包
+財布|さいふ|[名] 錢包
+お金|おかね|[名] 金錢
+服|ふく|[名] 衣服
+靴|くつ|[名] 鞋子
+眼鏡|めがね|[名] 眼鏡
+帽子|ぼうし|[名] 帽子
+食べ物|たべもの|[名] 食物
+飲み物|のみもの|[名] 飲料
+ご飯|ごはん|[名] 米飯；餐食
+パン|パン|[名] 麵包
+肉|にく|[名] 肉類
+魚|さかな|[名] 魚
+野菜|やさい|[名] 蔬菜
+果物|くだもの|[名] 水果
+お茶|おちゃ|[名] 茶
+コーヒー|コーヒー|[名] 咖啡
+お酒|おさけ|[名] 酒
+体|からだ|[名] 身體
+頭|あたま|[名] 頭；頭腦
+顔|かお|[名] 臉龐
+目|め|[名] 眼睛
+耳|みみ|[名] 耳朵
+鼻|はな|[名] 鼻子
+口|くち|[名] 嘴巴
+歯|は|[名] 牙齒
+声|こえ|[名] 聲音（人聲）
+音|おと|[名] 聲音；聲響
+手|て|[名] 手
+指|ゆび|[名] 手指
+足|あし|[名] 腳；腿
+心|こころ|[名] 心靈；內心
+気持ち|きもち|[名] 心情；感覺
+気分|きぶん|[名] 心情；身體狀況
+記憶|きおく|[名・他動] 記憶
+夢|ゆめ|[名] 夢；夢想
+命|いのち|[名] 生命
+死|し|[名] 死亡
+病気|びょうき|[名] 生病；疾病
+薬|くすり|[名] 藥物
+痛み|いたみ|[名] 疼痛
+血|ち|[名] 血液
+涙|なみだ|[名] 眼淚
+笑顔|えがお|[名] 笑容
+愛|あい|[名] 愛
+恋|こい|[名] 戀愛
+結婚|けっこん|[名・自動] 結婚
+世界|せかい|[名] 世界
+国|くに|[名] 國家；故鄉
+町|まち|[名] 城鎮；街道
+村|むら|[名] 村莊
+場所|ばしょ|[名] 地方；場所
+上|うえ|[名] 上面
+下|した|[名] 下面
+前|まえ|[名] 前面；以前
+後ろ|うしろ|[名] 後面
+右|みぎ|[名] 右邊
+左|ひだり|[名] 左邊
+中|なか|[名] 裡面；之中
+外|そと|[名] 外面
+隣|となり|[名] 隔壁；旁邊
+近く|ちかく|[名] 附近
+遠く|とおく|[名] 遠處
+する|する|[サ変] 做；進行
+いる|いる|[上一] 在；有（有生命）
+ある|ある|[五段] 在；有（無生命）
+なる|なる|[五段] 變成；成為
+行く|いく|[五段] 去；前往
+来る|くる|[カ変] 來
+帰る|かえる|[五段] 回家；回去
+入る|はいる|[五段] 進入
+出る|でる|[下一] 出去；出現
+出す|だす|[五段] 拿出；寄出
+見る|みる|[上一] 看；觀看
+見せる|みせる|[下一] 給…看；展示
+見える|みえる|[下一] 看得見
+聞く|きく|[五段] 聽；詢問
+聞こえる|きこえる|[下一] 聽得見
+言う|いう|[五段] 說；講
+話す|はなす|[五段] 說話；交談
+語る|かたる|[五段] 敘述；傾訴
+読む|よむ|[五段] 閱讀；朗讀
+書く|かく|[五段] 寫；畫
+食べる|たべる|[下一] 吃
+飲む|のむ|[五段] 喝；吞服
+買う|かう|[五段] 購買
+売る|うる|[五段] 販賣
+使う|つかう|[五段] 使用
+作る|つくる|[五段] 製作；建造
+持つ|もつ|[五段] 拿著；擁有
+取る|とる|[五段] 拿取；取得
+置く|おく|[五段] 放置
+開ける|あける|[下一] 打開
+開く|あく|[五段] 開著；開啟
+閉める|しめる|[下一] 關閉
+閉まる|しまる|[五段] 關上
+始める|はじめる|[下一] 開始（他動）
+始まる|はじまる|[五段] 開始（自動）
+終わる|おわる|[五段] 結束
+続ける|つづける|[下一] 繼續（他動）
+続く|つづく|[五段] 持續（自動）
+止める|とめる|[下一] 停止；阻止
+止まる|とまる|[五段] 停下來
+動く|うごく|[五段] 移動；運作
+動かす|うごかす|[五段] 移動（他動）；感動
+歩く|あるく|[五段] 走路；步行
+走る|はしる|[五段] 奔跑
+飛ぶ|とぶ|[五段] 飛翔；跳躍
+立つ|たつ|[五段] 站立
+座る|すわる|[五段] 坐下
+寝る|ねる|[下一] 睡覺；躺下
+起きる|おきる|[上一] 起床；發生
+休む|やすむ|[五段] 休息；請假
+働く|はたらく|[五段] 工作；勞動
+遊ぶ|あそぶ|[五段] 遊玩
+学ぶ|まなぶ|[五段] 學習
+勉強する|べんきょうする|[サ変] 用功；學習
+教える|おしえる|[下一] 教導；告訴
+習う|ならう|[五段] 學習（向他人）
+知る|しる|[五段] 知道；認識
+分かる|わかる|[五段] 明白；理解
+思う|おもう|[五段] 想；認為
+考える|かんがえる|[下一] 思考；考慮
+信じる|しんじる|[上一] 相信；信任
+疑う|うたがう|[五段] 懷疑
+忘れる|わすれる|[下一] 忘記
+思い出す|おもいだす|[五段] 想起來；回憶
+覚える|おぼえる|[下一] 記住；學會
+決める|きめる|[下一] 決定
+決まる|きまる|[五段] 決定下來
+選ぶ|えらぶ|[五段] 選擇；挑選
+探す|さがす|[五段] 尋找
+見つける|みつける|[下一] 找到；發現
+見つかる|みつかる|[五段] 被找到
+隠す|かくす|[五段] 隱藏；隱瞞
+隠れる|かくれる|[下一] 躲藏
+逃げる|にげる|[下一] 逃跑
+追う|おう|[五段] 追趕；追求
+捕まえる|つかまえる|[下一] 抓住；逮捕
+助ける|たすける|[下一] 幫助；拯救
+守る|まもる|[五段] 保護；遵守
+殺す|ころす|[五段] 殺死
+死ぬ|しぬ|[五段] 死亡
+生きる|いきる|[上一] 活著；生存
+生まれる|うまれる|[下一] 出生
+育つ|そだつ|[五段] 成長
+変わる|かわる|[五段] 改變（自動）
+変える|かえる|[下一] 改變（他動）
+直す|なおす|[五段] 修理；改正
+治る|なおる|[五段] 痊癒
+壊す|こわす|[五段] 弄壞；破壞
+壊れる|こわれる|[下一] 壞掉
+落ちる|おちる|[上一] 掉落；落下
+落とす|おとす|[五段] 弄掉；遺失
+上げる|あげる|[下一] 舉起；給予
+上がる|あがる|[五段] 上升；進入
+下げる|さげる|[下一] 降低；垂下
+下がる|さがる|[五段] 下降；後退
+乗る|のる|[五段] 搭乘；騎
+降りる|おりる|[上一] 下車；下來
+着る|きる|[上一] 穿（上衣）
+脱ぐ|ぬぐ|[五段] 脫掉
+洗う|あらう|[五段] 洗滌
+掃除する|そうじする|[サ変] 打掃
+料理する|りょうりする|[サ変] 做菜；烹飪
+笑う|わらう|[五段] 笑；微笑
+泣く|なく|[五段] 哭泣
+怒る|おこる|[五段] 生氣；發怒
+喜ぶ|よろこぶ|[五段] 高興；喜悅
+悲しむ|かなしむ|[五段] 悲傷
+驚く|おどろく|[五段] 驚訝
+恐れる|おそれる|[下一] 害怕；恐懼
+愛する|あいする|[サ変] 愛；熱愛
+好む|このむ|[五段] 喜愛
+嫌う|きらう|[五段] 討厭
+待つ|まつ|[五段] 等待
+会う|あう|[五段] 見面；遇見
+別れる|わかれる|[下一] 分別；分手
+呼ぶ|よぶ|[五段] 呼叫；邀請
+答える|こたえる|[下一] 回答
+頼む|たのむ|[五段] 拜託；請求
+手伝う|てつだう|[五段] 幫忙
+約束する|やくそくする|[サ変] 約定
+謝る|あやまる|[五段] 道歉
+許す|ゆるす|[五段] 原諒；允許
+大きい|おおきい|[形] 大的
+小さい|ちいさい|[形] 小的
+長い|ながい|[形] 長的
+短い|みじかい|[形] 短的
+高い|たかい|[形] 高的；昂貴的
+低い|ひくい|[形] 低的；矮的
+広い|ひろい|[形] 寬廣的
+狭い|せまい|[形] 狹窄的
+新しい|あたらしい|[形] 新的
+古い|ふるい|[形] 舊的；古老的
+良い|よい／いい|[形] 好的
+悪い|わるい|[形] 壞的；糟糕的
+多い|おおい|[形] 多的
+少ない|すくない|[形] 少的
+早い|はやい|[形] 早的
+速い|はやい|[形] 快的
+遅い|おそい|[形] 慢的；晚的
+暑い|あつい|[形] 炎熱的
+熱い|あつい|[形] 滾燙的；熱情的
+寒い|さむい|[形] 寒冷的
+冷たい|つめたい|[形] 冰冷的；冷淡的
+暖かい|あたたかい|[形] 溫暖的
+涼しい|すずしい|[形] 涼爽的
+明るい|あかるい|[形] 明亮的；開朗的
+暗い|くらい|[形] 黑暗的；陰沉的
+重い|おもい|[形] 重的；沉重的
+軽い|かるい|[形] 輕的；輕鬆的
+強い|つよい|[形] 強大的；堅強的
+弱い|よわい|[形] 虛弱的；軟弱的
+難しい|むずかしい|[形] 困難的
+易しい|やさしい|[形] 容易的
+優しい|やさしい|[形] 溫柔的；親切的
+厳しい|きびしい|[形] 嚴格的；嚴峻的
+楽しい|たのしい|[形] 快樂的；愉快的
+嬉しい|うれしい|[形] 高興的；開心的
+悲しい|かなしい|[形] 悲傷的
+寂しい|さびしい|[形] 寂寞的
+怖い|こわい|[形] 可怕的；害怕的
+痛い|いたい|[形] 疼痛的
+眠い|ねむい|[形] 睏倦的
+忙しい|いそがしい|[形] 忙碌的
+面白い|おもしろい|[形] 有趣的；好笑的
+つまらない|つまらない|[形] 無聊的
+美しい|うつくしい|[形] 美麗的
+可愛い|かわいい|[形] 可愛的
+美味しい|おいしい|[形] 美味的；好吃的
+甘い|あまい|[形] 甜的；天真的
+辛い|からい|[形] 辣的；鹹的
+苦い|にがい|[形] 苦的
+白い|しろい|[形] 白色的
+黒い|くろい|[形] 黑色的
+赤い|あかい|[形] 紅色的
+青い|あおい|[形] 藍色的；青澀的
+黄色い|きいろい|[形] 黃色的
+静か|しずか|[形動] 安靜的
+賑やか|にぎやか|[形動] 熱鬧的
+綺麗|きれい|[形動] 漂亮；乾淨
+好き|すき|[形動] 喜歡
+嫌い|きらい|[形動] 討厭
+上手|じょうず|[形動] 擅長；高明
+下手|へた|[形動] 不擅長；笨拙
+元気|げんき|[形動・名] 有精神；健康
+病気|びょうき|[名] 生病
+大切|たいせつ|[形動] 重要的；珍貴的
+大事|だいじ|[形動・名] 重要；大事
+簡単|かんたん|[形動] 簡單
+複雑|ふくざつ|[形動] 複雜
+便利|べんり|[形動] 方便
+不便|ふべん|[形動] 不方便
+安全|あんぜん|[形動・名] 安全
+危険|きけん|[形動・名] 危險
+自由|じゆう|[形動・名] 自由
+特別|とくべつ|[形動] 特別
+普通|ふつう|[形動・名] 普通；一般
+確か|たしか|[形動・副] 確實；大概
+不思議|ふしぎ|[形動・名] 不可思議；神奇
+奇妙|きみょう|[形動] 奇妙；古怪
+怪しい|あやしい|[形] 可疑的；奇怪的
+とても|とても|[副] 非常；很
+本当に|ほんとうに|[副] 真的；實在
+少し|すこし|[副] 一點；稍微
+ちょっと|ちょっと|[副] 稍微；一下
+たくさん|たくさん|[副・名] 許多；大量
+ぜんぜん|ぜんぜん|[副] 完全（不）
+あまり|あまり|[副] 不太…（接否定）
+いつも|いつも|[副] 總是；平常
+よく|よく|[副] 經常；好好地
+時々|ときどき|[副] 有時
+たまに|たまに|[副] 偶爾
+もう|もう|[副] 已經；快要
+まだ|まだ|[副] 還；尚未
+すぐ|すぐ|[副] 立刻；馬上
+ゆっくり|ゆっくり|[副] 慢慢地
+はっきり|はっきり|[副] 清楚地；明確地
+突然|とつぜん|[副・名] 突然
+実は|じつは|[副] 其實；說實話
+やはり|やはり|[副] 果然；仍然
+きっと|きっと|[副] 一定；肯定
+たぶん|たぶん|[副] 大概；也許
+もし|もし|[副] 如果；假如
+しかし|しかし|[接] 但是；然而
+そして|そして|[接] 然後；而且
+それから|それから|[接] 接著；還有
+だから|だから|[接] 所以；因此
+けれど|けれど|[接] 雖然；可是
+または|または|[接] 或者
+ありがとう|ありがとう|[感] 謝謝
+すみません|すみません|[感] 對不起；不好意思
+ごめんなさい|ごめんなさい|[感] 對不起
+おはよう|おはよう|[感] 早安
+こんにちは|こんにちは|[感] 你好；午安
+こんばんは|こんばんは|[感] 晚安（見面問候）
+おやすみ|おやすみ|[感] 晚安（睡前）
+さようなら|さようなら|[感] 再見
+はい|はい|[感] 是；好的
+いいえ|いいえ|[感] 不；不是
+大丈夫|だいじょうぶ|[形動・感] 沒關係；沒問題
+本当|ほんとう|[名] 真的；事實
+`;
+
+        /* 漢英・漢日核心詞彙與文法句型資料庫（含字義、文法結構與雙語例句） */
+        const ZH_BI_DICT_RAW = `
+雖然|although / though|adj./conj. 雖然；儘管|けれど／〜のに|[接・接助] 雖然；儘管|英文：Although + 子句, 主句（不可與 but 連用）。\n日文：動詞／い形容詞普通形 + けれど（口語：けど）；な形容詞／名詞 + だけれど。|Although it was raining, he still went out.｜雖然下着雨，他還是出門了。|雨が降っていたけれど、彼は出かけた。（あめがふっていたけれど、かれはでかけた。）｜雖然下着雨，他還是出門了。
+因為|because / since|conj. 因為；由於|なぜなら／〜から|[接・接助] 因為；由於|英文：Because + 原因子句（不可與 so 連用）；Because of + 名詞。\n日文：普通形／丁寧形 + から（主觀理由）或 ので（客觀原因）。|I stayed home because I felt tired.｜因為覺得累，所以我待在家裡。|疲れていたので、家で休みました。（つかれていたので、いえでやすみました。）｜因為覺得累，所以在家休息了。
+如果|if / in case|conj. 如果；假如|もし〜たら／なら|[副・助動] 如果；假如|英文：If + 現在式條件子句, 主句用 will + 原形動詞（假設條件）。\n日文：「もし〜たら」表假定條件；「〜なら」承接對方話題給予建議。|If you have time tomorrow, let's read together.｜如果你明天有時間，我們一起看書吧。|もし明日時間があれば、一緒に本を読みましょう。（もしあしたじかんがあれば、いっしょにほんをよみましょう。）｜如果明天有時間，我們一起看書吧。
+不但|not only ... but also ...|conj. 不但…而且…|〜だけでなく|[連語] 不但…而且…|英文：Not only A but also B（連接兩個對等詞性或子句）。\n日文：名詞／動詞普通形 + だけでなく、〜も〜。|She is not only smart but also very kind.｜她不但聰明，而且非常善良。|彼女は頭がいいだけでなく、とても優しいです。（かのじょはあたまがいいだけでなく、とてもやさしいです。）｜她不但聰明，而且非常溫柔。
+已經|already|adv. 已經|もう／すでに|[副] 已經|英文：常搭配完成式（have/has + p.p.）或放在 be 動詞之後。\n日文：「もう」常與過去式「〜ました」連用，表示動作已完成。|The train has already left the station.｜火車已經離開車站了。|電車はもう駅を出ました。（でんしゃはもうえきをでました。）｜電車已經離開車站了。
+正在|be + V-ing / right now|adv. 正在；此刻|〜ている／今ちょうど|[補助動・副] 正在進行|英文：be 動詞（am/is/are/was/were）+ 現在分詞（V-ing）。\n日文：動詞て形 + いる（口語常省略「い」說成「〜てる」）。|She is reading a mystery novel right now.｜她現在正在讀一本推理小說。|彼女は今、推理小説を読んでいます。（かのじょはいま、すいりしょうせつをよんでいます。）｜她現在正在讀推理小說。
+把|take / handle / (disposal marker)|prep./v. 把；將（處置式）|〜を（処置表現）|[格助] 把…（動作對象）|英文：中文「把 A + 動詞」在英文通常直接轉為主動句「動詞 + A」。\n日文：中文「把 A 放在 B」對應「A を B に置く」。|Please put the key on the desk.｜請把鑰匙放在書桌上。|鍵を机の上に置いてください。（かぎをつくえのうえにおいてください。）｜請把鑰匙放在桌子上。
+被|by (passive voice)|prep. 被（被動語態）|〜れる／〜られる|[助動] 被…（受身形）|英文：be 動詞 + 過去分詞（p.p.）+ by 行為者。\n日文：五段動詞未然形 + れる；一段動詞語幹 + られる。|The secret was discovered by the detective.｜這個秘密被偵探發現了。|その秘密は探偵に発見された。（そのひみつはたんていにはっけんされた。）｜那個秘密被偵探發現了。
+為了|in order to / for|prep./conj. 為了|〜ために|[連語] 為了…（目的）|英文：In order to + 原形動詞；For + 名詞／動名詞。\n日文：動詞辭書形 + ために；名詞 + のために。|He woke up early in order to catch the first train.｜為了趕上頭班車，他很早就起床了。|始発電車に乗るために、彼は早く起きました。（しはつでんしゃにのるために、かれははやくおきました。）｜為了搭上首班電車，他很早就起床了。
+關於|about / regarding / concerning|prep. 關於；有關|〜について|[連語] 關於…|英文：about + 一般話題；regarding / concerning 較正式。\n日文：名詞 + について（後接動詞）或 についての + 名詞。|We had a long talk about the future.｜我們針對未來進行了一次長談。|私たちは将来について長く話し合いました。（わたしたちはしょうらいについてながくはなしあいました。）｜我們針對未來進行了長談。
+真相|truth / the real facts|n. 真相；事實|真相（しんそう）／真実|[名] 真相；真實|英文：不可數或單數名詞，常與 the 連用（the truth / uncover the truth）。\n日文：「真相を解明する」（查明真相）、「真実を語る」（說出事實）。|Nobody knew the truth behind the locked room.｜沒有人知道密室背後的真相。|密室の裏にある真相は誰も知らなかった。（みっしつのうらにあるしんそうはだれもしらなかった。）｜沒有人知道密室背後的真相。
+線索|clue / lead / hint|n. 線索；提示|手がかり（てがかり）／ヒント|[名] 線索；端緒|英文：可數名詞，常用搭配 find a clue（找到線索）、clue to + 名詞。\n日文：「手がかりをつかむ」（掌握線索）、「事件の手がかり」（案件線索）。|The detective found an important clue near the window.｜偵探在窗戶附近找到了一條重要線索。|探偵は窓の近くで重要な手がかりを見つけた。（たんていはまどのちかくでじゅうようなてがかりをみつけた。）｜偵探在窗戶附近發現了重要線索。
+不在場證明|alibi|n. 不在場證明|アリバイ|[名] 不在場證明|英文：可數名詞，常用搭配 have an alibi（有不在場證明）、break an alibi（戳破不在場證明）。\n日文：外來語「アリバイ」，常用「アリバイを証明する」「アリバイが崩れる」。|Every suspect seemed to have a solid alibi.｜每位嫌疑犯似乎都有完美的不在場證明。|すべての容疑者に完璧なアリバイがあるようだった。（すべてのようぎしゃにかんぺきなアリバイがあるようだった。）｜所有嫌疑犯似乎都有完美的不在場證明。
+推理|deduction / reasoning / mystery|n./v. 推理；推論|推理（すいり）|[名・サ変他動] 推理；推斷|英文：deduction（演繹推理）、mystery novel（推理小說）。\n日文：サ變動詞「推理する」，「推理小説」（推理小說）。|His logical reasoning solved the puzzle quickly.｜他合乎邏輯的推理很快就解開了謎團。|彼の論理的な推理によって謎はすぐに解けた。（かれのろんりてきなすいりによってなぞはすぐにとけた。）｜透過他合乎邏輯的推理，謎團很快就解開了。
+秘密|secret|n./adj. 秘密；機密|秘密（ひみつ）|[名・形動] 秘密|英文：keep a secret（保守秘密）、in secret（秘密地）。\n日文：な形容詞「秘密の＋名詞」；「秘密を守る」（守住秘密）。|Can you keep this a secret between us?｜你能把這件事當作我們之間的秘密嗎？|これを私たちだけの秘密にしてくれますか。（これをわたしたちだけのひみつにしてくれますか。）｜你能把這件事當作只屬於我們的秘密嗎？
+懷疑|doubt / suspect|v./n. 懷疑；猜疑|疑う（うたがう）／疑問|[五段他動・名] 懷疑|英文：suspect + 人 + of + 罪行（懷疑某人做某事）；doubt + 事實（不相信某事）。\n日文：五段他動詞「〜を疑う」，受詞用「を」標示。|There is no reason to doubt his honesty.｜沒有理由懷疑他的誠實。|彼の誠実さを疑う理由はどこにもない。（かれのせいじつさをうたがうりゆうはどこにもない。）｜完全沒有理由懷疑他的誠實。
+發現|discover / find / notice|v./n. 發現；察覺|発見する（はっけんする）／見つける|[サ変他動・下一他動] 發現|英文：discover（首次發現未知事物）、find（找到）、notice（注意到）。\n日文：「発見する」偏重重要發現；「見つける」偏重尋找後找到。|She discovered a hidden door behind the bookshelf.｜她在書架後面發現了一扇隱藏的門。|彼女は本棚の後ろに隠された扉を発見した。（かのじょはほんだなのうしろにかくされたとびらをはっけんした。）｜她在書架後方發現了一扇隱藏的門。
+記憶|memory / recollection|n./v. 記憶；回憶|記憶（きおく）|[名・サ変他動] 記憶|英文：good memory（好記性）、in memory of（為了紀念…）。\n日文：「記憶に残る」（留在記憶中）、「記憶を失う」（失去記憶）。|That summer trip remains a vivid memory.｜那趟夏日旅行至今仍是鮮明的記憶。|あの夏の旅は今も鮮明な記憶として残っている。（あのなつのたびはいまもせんめいなきおくとしてのこっている。）｜那趟夏日旅行至今仍作為鮮明的記憶留存着。
+閱讀|read / reading|v./n. 閱讀；讀書|読書する（どくしょする）／読む|[サ変自動・五段他動] 閱讀|英文：read（過去式與過去分詞拼法相同，讀作 /red/）。\n日文：「本を読む」（看書）或名詞／サ變動詞「読書する」。|Reading before bed helps calm the mind.｜睡前閱讀有助於讓心情平靜下來。|寝る前に読書をすると心が落ち着きます。（ねるまえにどくしょをするとこころがおちつきます。）｜睡前閱讀的話心情會平靜下來。
+時間|time / hour|n. 時間；時刻|時間（じかん）|[名] 時間|英文：不可數名詞（time），搭配 take time（花時間）、on time（準時）。\n日文：「時間がある」（有時間）、「時間がかかる」（花費時間）。|Time flies when you are absorbed in a good book.｜當你全神貫注於好書時，時間過得飛快。|良い本に夢中になっていると、時間が経つのが早い。（よいほんにむちゅうになっていると、じかんがたつのがはやい。）｜沉迷於好書時，時間過得很快。
+世界|world / earth|n. 世界；世間|世界（せかい）|[名] 世界|英文：通常加定冠詞 the（in the world / around the world）。\n日文：「世界中（せかいじゅう）」表示全世界。|Books open a window to the wider world.｜書籍為我們打開一扇通往更寬廣世界的窗。|本はより広い世界への窓を開いてくれます。（ほんはよりひろいせかいへのまどをひらいてくれます。）｜書本為我們打開通往更寬廣世界的窗戶。
+喜歡|like / be fond of / enjoy|v. 喜歡；喜愛|好き（すき）|[形動] 喜歡|英文：like + 名詞 / V-ing / to V；enjoy + V-ing（不可接 to V）。\n日文：な形容詞，對象用助詞「が」標示（〜が好きです）。|I really like quiet rainy afternoons.｜我非常喜歡安靜的雨天午後。|私は静かな雨の午後がとても好きです。（わたしはしずかなあめのごごがとてもすきです。）｜我非常喜歡安靜的雨天午後。
+學習|learn / study|v./n. 學習；研究|学ぶ（まなぶ）／勉強する|[五段他動・サ変他動] 學習|英文：study 側重用功讀書；learn 側重學會技能或知識（learn to do）。\n日文：「日本語を勉強する」（學習日語）、「経験から学ぶ」（從經驗中學習）。|It is never too late to learn a new language.｜學習一門新語言永遠不嫌晚。|新しい言語を学ぶのに遅すぎるということはない。（あたらしいげんごをまなぶのにおそすぎるということはない。）｜學習新語言永遠不會太遲。
+決定|decide / determine / decision|v./n. 決定；決心|決める（きめる）／決定する|[下一他動・サ変他動] 決定|英文：decide to + 原形動詞（決定做某事）；make a decision（做決定）。\n日文：他動詞「〜を決める」（人做決定）；自動詞「〜が決まる」（事情定下來）。|We decided to set off early in the morning.｜我們決定一大早就出發。|私たちは朝早く出発することに決めました。（わたしたちはあさはやくしゅっぱつすることにきめました。）｜我們決定一大早就出發。
+相信|believe / trust|v. 相信；信任|信じる（しんじる）|[上一他動] 相信；信任|英文：believe + 話語/事實；believe in + 存在/價值/人（信任某人）。\n日文：上一段他動詞「〜を信じる」。|I believe everything will turn out fine.｜我相信一切都會順利變好的。|すべてうまくいくと信じています。（すべてうまくいくとしんじています。）｜我相信一切都會順利的。
+希望|hope / wish|v./n. 希望；期望|希望する（きぼうする）／願う|[サ変他動・五段他動] 希望|英文：hope + (that) 子句 / to V（可能實現的希望）；wish 常用於較難實現的願望。\n日文：「〜ことを願う」（祈願…）或「希望を持つ」（抱持希望）。|I hope we can meet again soon.｜我希望我們很快能再見面。|またすぐに会えることを願っています。（またすぐにあえることをねがっています。）｜我希望很快能再見面。
+努力|work hard / effort|v./n. 努力；奮鬥|努力する（どりょくする）|[サ変自動・名] 努力|英文：work hard（努力工作/用功）；make an effort to V（努力做某事）。\n日文：「目標に向かって努力する」（朝著目標努力）。|Your hard work will surely pay off in the end.｜你的努力最終一定會有回報的。|あなたの努力は最後にはきっと報われます。（あなたのどりょくはさいごにはきっとむくわれます。）｜你的努力最後一定會獲得回報。
+成功|succeed / success|v./n. 成功|成功する（せいこうする）|[サ変自動・名] 成功|英文：動詞 succeed in + V-ing；名詞 success；形容詞 successful。\n日文：動詞「〜に成功する」（用助詞「に」標示成功的項目）。|She finally succeeded in solving the case.｜她終於成功偵破了這起案件。|彼女はついにその事件の解決に成功した。（かのじょはついにそのじけんのかいけつにせいこうした。）｜她終於成功解決了那起事件。
+朋友|friend|n. 朋友；友人|友達（ともだち）／友人|[名] 朋友|英文：可數名詞，make friends with（與…交朋友）。\n日文：「友達」為日常用語，「友人（ゆうじん）」較書面正式。|A true friend stands by you in difficult times.｜真正的朋友會在困難時陪在你身邊。|本当の友達は困難な時にそばにいてくれる。（ほんとうのともだちはこんなんなときにそばにいてくれる。）｜真正的朋友在困難時會陪伴在身邊。
+家人|family|n. 家人；家庭|家族（かぞく）|[名] 家人；家庭|英文：集合名詞，指家庭整體時用單數，指家庭成員時可用複數。\n日文：「家族」指自己的家人，稱呼別人家人禮貌上常用「ご家族」。|Spending dinner time with family brings warmth.｜和家人一起吃晚餐能帶來溫暖。|家族と一緒に夕食をとると心が温まります。（かぞくといっしょにゆうしょくをとるとこころがあたたまります。）｜和家人一起吃晚餐心裡會變得很溫暖。
+旅行|travel / trip / journey|v./n. 旅行；旅遊|旅行する（りょこうする）|[サ変自動・名] 旅行|英文：travel 泛指旅行；trip 指短程往返；journey 指長途旅程。\n日文：「日本へ旅行に行く」（去日本旅行）。|Traveling broadens our minds and perspectives.｜旅行能開拓我們的視野與胸懷。|旅行をすると視野が広がります。（りょこうをするとしやがひろがります。）｜旅行的話視野會變得更開闊。
+天氣|weather|n. 天氣；氣象|天気（てんき）|[名] 天氣|英文：不可數名詞（不可加 a），問天氣說 What is the weather like?。\n日文：「いい天気ですね」（天氣真好呢）、「天気予報」（天氣預報）。|The weather is crisp and pleasant today.｜今天的天氣清爽宜人。|今日は爽やかで気持ちのいい天気です。（きょうはさわやかできもちのいいいてんきです。）｜今天是清爽宜人的好天氣。
+健康|health / healthy|n./adj. 健康；健康的|健康（けんこう）|[名・形動] 健康|英文：名詞 health（keep in good health）；形容詞 healthy（healthy habits）。\n日文：な形容詞「健康な体」（健康的身體）；「健康に気をつける」（注意健康）。|A short five-minute nap is great for your health.｜短短五分鐘的小睡對你的健康非常有益。|五分間の短い仮眠は健康にとても良いです。（ごふんかんのみじかいかみんはけんこうにとてもよいです。）｜五分鐘的短暫小睡對健康非常有幫助。
+睡眠|sleep|n./v. 睡眠；睡覺|睡眠（すいみん）|[名] 睡眠|英文：get enough sleep（獲得充足睡眠）；fall asleep（入睡）。\n日文：「睡眠をとる」（取得睡眠）、「睡眠不足」（睡眠不足）。|Quality sleep restores both body and mind.｜優質的睡眠能恢復身心的活力。|質の良い睡眠は心と体の両方を回復させます。（しつのよいすいみんはこころとからだのりょうほうをかいふくさせます。）｜優質的睡眠能恢復身心兩方面的活力。
+`;
+
+        /* 針對常見英文與日文單字補充專屬文法解析與實用雙語例句 */
+        const EXTRA_GRAMMAR_EXAMPLES = {
+            'en:abandon': {
+                grammar: '及物動詞（abandon + 名詞 / V-ing），強調「完全捨棄、不再回來」。名詞形為 abandonment。',
+                examples: [{ orig: 'They had to abandon the car in the heavy snow.', zh: '他們不得不把車棄置在大雪中。' }]
+            },
+            'en:alibi': {
+                grammar: '可數名詞（複數 alibis），推理小說高頻字。常用搭配：have an alibi（有不在場證明）、check/verify an alibi（核實不在場證明）。',
+                examples: [{ orig: 'The detective carefully checked every suspect’s alibi.', zh: '偵探仔細核實了每位嫌疑犯的不在場證明。' }]
+            },
+            'en:clue': {
+                grammar: '可數名詞，搭配介系詞 to（a clue to the mystery 謎團的線索）。動詞片語：not have a clue（毫無頭緒）。',
+                examples: [{ orig: 'A single footprint was the only clue left at the scene.', zh: '現場留下的唯一線索就是一個腳印。' }]
+            },
+            'en:deduce': {
+                grammar: '及物動詞（deduce + 名詞 / that 子句），常用結構：deduce A from B（從 B 推論出 A）。名詞形為 deduction。',
+                examples: [{ orig: 'From the wet umbrella, he deduced that it had just rained.', zh: '從濕漉漉的雨傘，他推斷出剛才下過雨。' }]
+            },
+            'en:mystery': {
+                grammar: '作「謎團」時可數（a mystery）；作「神秘感」時不可數（shrouded in mystery）。形容詞形為 mysterious。',
+                examples: [{ orig: 'How the locked room was opened remains a mystery.', zh: '那間密室是如何被打開的，至今仍是個謎。' }]
+            },
+            'en:suspect': {
+                grammar: '作動詞讀 /səˈspekt/（suspect sb. of sth. 懷疑某人某事）；作名詞讀 /ˈsʌspekt/（嫌疑犯）。',
+                examples: [{ orig: 'Police questioned the main suspect for three hours.', zh: '警方訊問了主要嫌疑犯三個小時。' }]
+            },
+            'en:witness': {
+                grammar: '作名詞指「目擊者／證人」（a witness to the accident）；作動詞指「親眼目睹」（witness + 名詞 / V-ing）。',
+                examples: [{ orig: 'Two witnesses saw a dark figure leaving the building.', zh: '兩名目擊者看見一個黑影離開了大樓。' }]
+            },
+            'ja:探偵': {
+                grammar: '名詞，常用搭配：「探偵を雇う」（僱用偵探）、「名探偵」（名偵探）。接續詞「〜として」可表「身為偵探」。',
+                examples: [{ orig: '名探偵は小さな矛盾も見逃さなかった。（めいたんていはちいさなむじゅんもみのがさなかった。）', zh: '名偵探連微小的矛盾也沒有放過。' }]
+            },
+            'ja:犯人': {
+                grammar: '名詞，指犯罪行為的實施者。常用搭配：「犯人を追う」（追捕兇手）、「真犯人」（真兇）。',
+                examples: [{ orig: '真犯人はまだこの屋敷の中にいるはずだ。（しんはんにんはまだこのやしきのなかにいるはずだ。）', zh: '真兇應該還在這棟宅邸裡面。' }]
+            },
+            'ja:証拠': {
+                grammar: '名詞，常用搭配：「証拠を集める」（收集證據）、「決定的な証拠」（決定性證據）。',
+                examples: [{ orig: '決定的な証拠が見つかるまで、まだ断定できない。（けっていてきなしょうこがみつかるまで、まだだんていできない。）', zh: '在找到決定性證據之前，還不能下定論。' }]
+            },
+            'ja:秘密': {
+                grammar: '可作名詞或な形容詞（秘密の＋名詞），副詞形為「秘密に」（秘密地）。',
+                examples: [{ orig: '彼女はその手紙を誰にも見せないよう秘密にしていた。（かのじょはそのてがみをだれにもみせないようひみつにしていた。）', zh: '她把那封信當作秘密，不讓任何人看見。' }]
+            },
+            'ja:食べる': {
+                grammar: '下一段他動詞（ます形：食べます／て形：食べて／ない形：食べない），用助詞「を」標示所吃的食物。',
+                examples: [{ orig: '朝ごはんをゆっくり食べてから出かけます。（あさごはんをゆっくりたべてからでかけます。）', zh: '慢慢吃完早餐之後再出門。' }]
+            },
+            'ja:読む': {
+                grammar: '五段他動詞（ます形：読みます／て形：読んで／た形：読んだ），注意撥音便（んで／んだ）。',
+                examples: [{ orig: '寝る前に小説を少し読むのが習慣です。（ねるまえにしょうせつをすこしよむのがしゅうかんです。）', zh: '睡前讀一點小說是我家的習慣。' }]
+            }
+        };
+
+        /* 依詞性與語言自動補充文法重點與自然例句（確保所有詞條皆具備完整學習資訊） */
+        function synthesizeGrammarAndExamples(entry) {
+            const customKey = `${entry.lang}:${entry.word}`;
+            if (EXTRA_GRAMMAR_EXAMPLES[customKey]) {
+                return EXTRA_GRAMMAR_EXAMPLES[customKey];
+            }
+            if (entry.grammar || (entry.examples && entry.examples.length)) {
+                return { grammar: entry.grammar || '', examples: entry.examples || [] };
+            }
+
+            const w = entry.word;
+            const m = entry.meaning || '';
+            const shortZh = m.replace(/^\[[^\]]+\]\s*/, '').replace(/^[a-z./]+\s*/i, '').split(/[；;（(]/)[0].trim() || w;
+
+            if (entry.lang === 'en') {
+                if (/\bv\./i.test(m)) {
+                    return {
+                        grammar: `英文動詞（第三人稱單數 ${w}s／過去式常加 -ed 或不規則變化），可直接接名詞受詞或搭配副詞修飾動作。`,
+                        examples: [{ orig: `They decided to ${w.toLowerCase()} it carefully.`, zh: `他們決定要謹慎地「${shortZh}」。` }]
+                    };
+                }
+                if (/\badj\./i.test(m)) {
+                    return {
+                        grammar: `英文形容詞，可置於名詞前作定語（${w} + 名詞），或置於 be 動詞／連綴動詞（look, feel, seem）後方作表語。`,
+                        examples: [{ orig: `It was a very ${w.toLowerCase()} situation for everyone.`, zh: `對每個人而言，那都是一個非常「${shortZh}」的處境。` }]
+                    };
+                }
+                if (/\badv\./i.test(m)) {
+                    return {
+                        grammar: `英文副詞，用來修飾動詞、形容詞或整句語氣，通常放在句首、助動詞後或動詞之後。`,
+                        examples: [{ orig: `She spoke ${w.toLowerCase()} so everyone could understand.`, zh: `她「${shortZh}」地說着，好讓每個人都能聽懂。` }]
+                    };
+                }
+                if (/\bprep\./i.test(m)) {
+                    return {
+                        grammar: `英文介系詞，後方必須接名詞、代名詞受格或動名詞（V-ing）構成介系詞片語。`,
+                        examples: [{ orig: `Please place the book ${w.toLowerCase()} the table.`, zh: `請把書放在桌子「${shortZh}」的位置。` }]
+                    };
+                }
+                if (/\bconj\./i.test(m)) {
+                    return {
+                        grammar: `英文連接詞，用來連接兩個詞語、片語或完整子句，表達因果、轉折或條件關係。`,
+                        examples: [{ orig: `We kept reading ${w.toLowerCase()} it grew late at night.`, zh: `「${shortZh}」夜色已深，我們仍繼續閱讀。` }]
+                    };
+                }
+                return {
+                    grammar: `英文名詞，可搭配冠詞（a / an / the）、所有格（my / his / her）或形容詞修飾使用。`,
+                    examples: [{ orig: `The ${w.toLowerCase()} played an important role in the story.`, zh: `這個「${shortZh}」在故事中扮演了重要角色。` }]
+                };
+            }
+
+            if (entry.lang === 'ja') {
+                const rText = entry.reading ? `（${entry.reading}）` : '';
+                if (m.includes('[五段]')) {
+                    return {
+                        grammar: `日文五段活用動詞（詞尾在あ・い・う・え・お五段變化），丁寧形將詞尾う段改為い段＋ます。`,
+                        examples: [{ orig: `毎日少しずつ${w}ようにしています。${rText}`, zh: `我試着每天一點一點地「${shortZh}」。` }]
+                    };
+                }
+                if (m.includes('[下一]') || m.includes('[上一]')) {
+                    return {
+                        grammar: `日文一段活用動詞，去掉詞尾「る」即可直接接續「ます」「ない」「て」「た」，變化最規律。`,
+                        examples: [{ orig: `静かな部屋でゆっくり${w}ことができます。${rText}`, zh: `可以在安靜的房間裡慢慢地「${shortZh}」。` }]
+                    };
+                }
+                if (m.includes('[サ変]')) {
+                    return {
+                        grammar: `日文サ行變格動詞（動作性名詞＋する），丁寧形為「〜します」，否定形為「〜しません」。`,
+                        examples: [{ orig: `これからみんなで協力して${w}つもりです。${rText}`, zh: `接下來大家打算同心協力來「${shortZh}」。` }]
+                    };
+                }
+                if (m.includes('[形]')) {
+                    return {
+                        grammar: `日文い形容詞，可直接修飾名詞（〜い＋名詞）；否定形將詞尾「い」改為「くない」，過去式改為「かった」。`,
+                        examples: [{ orig: `今日の様子はとても${w}と感じました。${rText}`, zh: `我覺得今天的樣子非常「${shortZh}」。` }]
+                    };
+                }
+                if (m.includes('[形動]')) {
+                    return {
+                        grammar: `日文な形容詞（形容動詞），修飾名詞時需加「な」（〜な＋名詞），結句丁寧形為「〜です」。`,
+                        examples: [{ orig: `それは私たちにとってとても${w}なことです。${rText}`, zh: `那對我們而言是非常「${shortZh}」的事情。` }]
+                    };
+                }
+                if (m.includes('[副]')) {
+                    return {
+                        grammar: `日文副詞，通常置於所修飾的動詞或形容詞前方，不需加助詞即可直接修飾謂語。`,
+                        examples: [{ orig: `彼は${w}その質問に答えました。${rText}`, zh: `他「${shortZh}」地回答了那個問題。` }]
+                    };
+                }
+                return {
+                    grammar: `日文名詞，後方依句子成分接續格助詞（が表主語、を表受語、に表對象/時間、の連接名詞）。`,
+                    examples: [{ orig: `その${w}についてもう少し詳しく教えてください。${rText}`, zh: `關於那個「${shortZh}」，請再告訴我更詳細一點。` }]
+                };
+            }
+
+            return { grammar: '', examples: [] };
+        }
+
+        let dictIndexCache = null;
+        let currentDictLangFilter = 'auto';
+
+        async function getDictIndex() {
+            if (dictIndexCache) return dictIndexCache;
+            const enMap = new Map();
+            const jaExactMap = new Map();
+            const jaList = [];
+            const zhEnMap = new Map();
+            const zhJaMap = new Map();
+            const zhKeySet = new Set();
+
+            const pushBiEntry = (map, zhKey, entryObj) => {
+                const k = (zhKey || '').trim();
+                if (!k) return;
+                zhKeySet.add(k);
+                if (!map.has(k)) map.set(k, []);
+                const arr = map.get(k);
+                if (!arr.some(x => x.word === entryObj.word && x.lang === entryObj.lang)) {
+                    arr.push(entryObj);
+                }
+            };
+
+            const extractChineseGlosses = (meaningStr) => {
+                const cleaned = (meaningStr || '')
+                    .replace(/\[[^\]]+\]/g, ' ')
+                    .replace(/\b(?:adj|adv|prep|conj|pron|interj|num|art|v|n)\.\s*/gi, ' ')
+                    .replace(/（[^）]*）/g, '')
+                    .replace(/\([^)]*\)/g, '');
+                return cleaned.split(/[；;／/、,，\s]+/)
+                    .map(s => s.trim())
+                    .filter(s => s.length >= 1 && s.length <= 6 && /^[\u4E00-\u9FFF]+$/.test(s));
+            };
+
+            const addEn = (word, meaning, grammar = '', examples = null) => {
+                const k = (word || '').trim().toLowerCase();
+                if (!k || !meaning) return;
+                if (enMap.has(k)) {
+                    const prev = enMap.get(k);
+                    if (!prev.meaning.includes(meaning)) prev.meaning += '；' + meaning;
+                } else {
+                    enMap.set(k, { lang: 'en', word: word.trim(), reading: '', meaning: meaning.trim(), grammar, examples });
+                }
+                const posMatch = meaning.match(/^([a-z./]+\.)/i);
+                const posPrefix = posMatch ? posMatch[1] + ' ' : '';
+                for (const zhGloss of extractChineseGlosses(meaning)) {
+                    pushBiEntry(zhEnMap, zhGloss, {
+                        lang: 'zh-en',
+                        dirLabel: '漢→英',
+                        headZh: zhGloss,
+                        word: word.trim(),
+                        reading: '',
+                        meaning: `${posPrefix}${word.trim()}（${meaning.trim()}）`,
+                        sourceLang: 'en',
+                        sourceWord: word.trim()
+                    });
+                }
+            };
+
+            const addJa = (surface, reading, meaning, grammar = '', examples = null) => {
+                const s = (surface || '').trim();
+                const r = (reading || '').trim();
+                const m = (meaning || '').trim();
+                if (!s || !m) return;
+                const entry = { lang: 'ja', word: s, reading: r, meaning: m, grammar, examples };
+                if (!jaExactMap.has(s)) jaExactMap.set(s, []);
+                jaExactMap.get(s).push(entry);
+                if (r && r !== s) {
+                    if (!jaExactMap.has(r)) jaExactMap.set(r, []);
+                    jaExactMap.get(r).push(entry);
+                }
+                jaList.push(entry);
+
+                const posMatch = m.match(/^(\[[^\]]+\])/);
+                const posPrefix = posMatch ? posMatch[1] + ' ' : '';
+                for (const zhGloss of extractChineseGlosses(m)) {
+                    pushBiEntry(zhJaMap, zhGloss, {
+                        lang: 'zh-ja',
+                        dirLabel: '漢→日',
+                        headZh: zhGloss,
+                        word: s,
+                        reading: r,
+                        meaning: `${posPrefix}${s}${r ? `（${r}）` : ''} — ${m}`,
+                        sourceLang: 'ja',
+                        sourceWord: s
+                    });
+                }
+            };
+
+            EN_DICT_RAW.trim().split('\n').forEach(line => {
+                const idx = line.indexOf('|');
+                if (idx > 0) addEn(line.slice(0, idx), line.slice(idx + 1));
+            });
+
+            JA_DICT_RAW.trim().split('\n').forEach(line => {
+                const parts = line.split('|');
+                if (parts.length >= 3) addJa(parts[0], parts[1], parts.slice(2).join('|'));
+            });
+
+            /* 載入精選漢英・漢日核心詞彙、文法與雙語例句（置於反向索引最前方優先顯示） */
+            ZH_BI_DICT_RAW.trim().split('\n').forEach(line => {
+                const parts = line.split('|');
+                if (parts.length < 7) return;
+                const [zh, enWord, enMeaning, jaWord, jaMeaning, grammarText, exEnRaw, exJaRaw] = parts;
+                const zhClean = zh.trim();
+                const parseEx = (raw) => {
+                    if (!raw) return [];
+                    const [orig, trans] = raw.split('｜');
+                    return orig ? [{ orig: orig.trim(), zh: (trans || '').trim() }] : [];
+                };
+                const grammarFormatted = grammarText.replace(/\\n/g, '\n').trim();
+                const enExList = parseEx(exEnRaw);
+                const jaExList = parseEx(exJaRaw);
+
+                zhKeySet.add(zhClean);
+                if (!zhEnMap.has(zhClean)) zhEnMap.set(zhClean, []);
+                zhEnMap.get(zhClean).unshift({
+                    lang: 'zh-en',
+                    dirLabel: '漢→英',
+                    headZh: zhClean,
+                    word: enWord.trim(),
+                    reading: '',
+                    meaning: `${enWord.trim()}（${enMeaning.trim()}）`,
+                    grammar: grammarFormatted,
+                    examples: enExList,
+                    sourceLang: 'en',
+                    sourceWord: enWord.trim()
+                });
+
+                const jaSurf = jaWord.split('／')[0].replace(/〜/g, '').trim() || jaWord.trim();
+                if (!zhJaMap.has(zhClean)) zhJaMap.set(zhClean, []);
+                zhJaMap.get(zhClean).unshift({
+                    lang: 'zh-ja',
+                    dirLabel: '漢→日',
+                    headZh: zhClean,
+                    word: jaWord.trim(),
+                    reading: '',
+                    meaning: `${jaWord.trim()} — ${jaMeaning.trim()}`,
+                    grammar: grammarFormatted,
+                    examples: jaExList,
+                    sourceLang: 'ja',
+                    sourceWord: jaSurf
+                });
+            });
+
+            try {
+                const customRecs = await dbGetAll('custom_dicts');
+                for (const rec of customRecs) {
+                    for (const item of (rec.entries || [])) {
+                        const exArr = item.example ? [{ orig: item.example, zh: item.exampleZh || '' }] : (item.examples || null);
+                        if (item.lang === 'zh-en' || item.lang === 'zh-ja') {
+                            const map = item.lang === 'zh-en' ? zhEnMap : zhJaMap;
+                            pushBiEntry(map, item.headZh || item.word, {
+                                lang: item.lang,
+                                dirLabel: item.lang === 'zh-en' ? '漢→英' : '漢→日',
+                                headZh: item.headZh || item.word,
+                                word: item.translation || item.word,
+                                reading: item.reading || '',
+                                meaning: item.meaning,
+                                grammar: item.grammar || '',
+                                examples: exArr,
+                                sourceLang: item.lang === 'zh-en' ? 'en' : 'ja',
+                                sourceWord: item.translation || item.word
+                            });
+                        } else if (item.lang === 'ja') {
+                            addJa(item.word, item.reading || '', item.meaning, item.grammar || '', exArr);
+                        } else {
+                            addEn(item.word, item.meaning, item.grammar || '', exArr);
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            jaList.sort((a, b) => b.word.length - a.word.length);
+            const zhSortedKeys = Array.from(zhKeySet).sort((a, b) => b.length - a.length);
+            dictIndexCache = { enMap, jaExactMap, jaList, zhEnMap, zhJaMap, zhSortedKeys };
+            return dictIndexCache;
+        }
+
+        function generateEnglishLemmas(word) {
+            const w = word.toLowerCase();
+            const cands = [w];
+            if (w.endsWith('ies') && w.length > 4) cands.push(w.slice(0, -3) + 'y');
+            if (w.endsWith('es') && w.length > 3) cands.push(w.slice(0, -2), w.slice(0, -1));
+            if (w.endsWith('s') && !w.endsWith('ss') && w.length > 2) cands.push(w.slice(0, -1));
+            if (w.endsWith('ied') && w.length > 4) cands.push(w.slice(0, -3) + 'y');
+            if (w.endsWith('ed') && w.length > 3) {
+                const stem = w.slice(0, -2);
+                cands.push(stem, w.slice(0, -1));
+                if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
+                    cands.push(stem.slice(0, -1));
+                }
+            }
+            if (w.endsWith('ing') && w.length > 4) {
+                const stem = w.slice(0, -3);
+                cands.push(stem, stem + 'e');
+                if (stem.endsWith('y')) cands.push(stem.slice(0, -1) + 'ie');
+                if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
+                    cands.push(stem.slice(0, -1));
+                }
+            }
+            if (w.endsWith('ly') && w.length > 4) {
+                const stem = w.slice(0, -2);
+                cands.push(stem);
+                if (stem.endsWith('i')) cands.push(stem.slice(0, -1) + 'y');
+            }
+            if (w.endsWith('er') && w.length > 3) cands.push(w.slice(0, -2), w.slice(0, -1));
+            if (w.endsWith('est') && w.length > 4) cands.push(w.slice(0, -3), w.slice(0, -2));
+            return Array.from(new Set(cands));
+        }
+
+        function generateJapaneseLemmas(token) {
+            const cands = [token];
+            const rules = [
+                ['ませんでした', ['る', '']],
+                ['ました', ['る', '']],
+                ['ません', ['る', '']],
+                ['ます', ['る', '']],
+                ['なかった', ['る', 'い', '']],
+                ['ない', ['る', 'い', '']],
+                ['ている', ['る', '']],
+                ['てる', ['る', '']],
+                ['ていた', ['る', '']],
+                ['てた', ['る', '']],
+                ['かった', ['い']],
+                ['くない', ['い']],
+                ['たい', ['る', '']],
+                ['た', ['る', '']],
+                ['て', ['る', '']],
+                ['だ', ['る', '']],
+                ['で', ['る', '']],
+                ['く', ['い']]
+            ];
+            const iToU = { 'き':'く', 'ぎ':'ぐ', 'し':'す', 'ち':'つ', 'に':'ぬ', 'び':'ぶ', 'み':'む', 'り':'る', 'い':'う' };
+            const aToU = { 'か':'く', 'が':'ぐ', 'さ':'す', 'た':'つ', 'な':'ぬ', 'ば':'ぶ', 'ま':'む', 'ら':'る', 'わ':'う' };
+
+            for (const [suf, reps] of rules) {
+                if (token.endsWith(suf) && token.length > suf.length) {
+                    const stem = token.slice(0, -suf.length);
+                    for (const r of reps) cands.push(stem + r);
+                    const last = stem.slice(-1);
+                    const head = stem.slice(0, -1);
+                    if (iToU[last]) cands.push(head + iToU[last]);
+                    if (aToU[last]) cands.push(head + aToU[last]);
+                }
+            }
+            return Array.from(new Set(cands));
+        }
+
+        function detectQueryLanguage(text) {
+            const hasKana = /[\u3040-\u309F\u30A0-\u30FF]/.test(text);
+            const hasLatin = /[A-Za-z]/.test(text);
+            const hasCjk = /[\u4E00-\u9FFF]/.test(text);
+            if (hasKana) return 'ja';
+            if (hasLatin && !hasCjk) return 'en';
+            if (hasCjk) return 'zh';
+            return 'en';
+        }
+
+        function normalizeChineseForDict(str) {
+            return (str || '').replace(/[\u4e00-\u9fff]/g, ch => S2T_MAP[ch] || ch);
+        }
+
+        function enrichEntryDetails(entry) {
+            if (entry.grammar || (entry.examples && entry.examples.length)) return entry;
+            const targetEntry = entry.sourceLang
+                ? { lang: entry.sourceLang, word: entry.sourceWord || entry.word, reading: entry.reading || '', meaning: entry.meaning || '' }
+                : entry;
+            const extra = synthesizeGrammarAndExamples(targetEntry);
+            return Object.assign({}, entry, extra);
+        }
+
+        async function lookupOfflineDictionary(rawQuery, langPref = 'auto') {
+            const q = (rawQuery || '').trim();
+            if (!q) return [];
+            const idx = await getDictIndex();
+            const results = [];
+            const seen = new Set();
+
+            const effectiveLang = langPref === 'auto' ? detectQueryLanguage(q) : langPref;
+
+            /* 1. 英漢查詢 */
+            if (effectiveLang === 'en') {
+                const words = q.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g) || [];
+                for (const rawW of words.slice(0, 12)) {
+                    const lemmas = generateEnglishLemmas(rawW);
+                    for (const lm of lemmas) {
+                        const hit = idx.enMap.get(lm);
+                        if (hit && !seen.has('en:' + hit.word)) {
+                            seen.add('en:' + hit.word);
+                            results.push(enrichEntryDetails({
+                                ...hit,
+                                dirLabel: '🇬🇧 英漢',
+                                matchedFrom: lm !== rawW.toLowerCase() ? `${rawW} → 原形 ${hit.word}` : ''
+                            }));
+                            break;
+                        }
+                    }
+                }
+            }
+
+            /* 2. 日漢查詢 */
+            if (effectiveLang === 'ja') {
+                const cleanJa = q.replace(/[「」『』（）()【】《》〈〉。、！？!?,.\s]/g, '');
+                if (cleanJa) {
+                    const directLemmas = generateJapaneseLemmas(cleanJa);
+                    for (const lm of directLemmas) {
+                        const hits = idx.jaExactMap.get(lm);
+                        if (hits) {
+                            for (const h of hits) {
+                                const key = 'ja:' + h.word + ':' + h.reading;
+                                if (!seen.has(key)) {
+                                    seen.add(key);
+                                    results.push(enrichEntryDetails({
+                                        ...h,
+                                        dirLabel: '🇯🇵 日漢',
+                                        matchedFrom: lm !== cleanJa ? `${cleanJa} → 辭書形 ${h.word}` : ''
+                                    }));
+                                }
+                            }
+                        }
+                    }
+
+                    if (!results.some(r => r.lang === 'ja') && cleanJa.length >= 2) {
+                        for (let i = 0; i < cleanJa.length && results.length < 15; i++) {
+                            const sub = cleanJa.slice(i);
+                            for (const entry of idx.jaList) {
+                                if (sub.startsWith(entry.word) || (entry.reading && sub.startsWith(entry.reading))) {
+                                    const key = 'ja:' + entry.word + ':' + entry.reading;
+                                    if (!seen.has(key)) {
+                                        seen.add(key);
+                                        results.push(enrichEntryDetails({ ...entry, dirLabel: '🇯🇵 日漢', matchedFrom: '句中詞彙解析' }));
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            /* 3. 漢英 ／ 漢日雙向查詢（支援單詞、成語與長句自動斷詞） */
+            if (effectiveLang === 'zh' || effectiveLang === 'zh-en' || effectiveLang === 'zh-ja') {
+                const cleanZh = normalizeChineseForDict(q.replace(/[「」『』（）()【】《》〈〉。、！？!?,.\s：:；;—…]/g, ''));
+                const wantEn = effectiveLang === 'zh' || effectiveLang === 'zh-en';
+                const wantJa = effectiveLang === 'zh' || effectiveLang === 'zh-ja';
+
+                const collectZhHits = (term, note = '') => {
+                    if (wantEn && idx.zhEnMap.has(term)) {
+                        for (const item of idx.zhEnMap.get(term).slice(0, 3)) {
+                            const k = 'zh-en:' + term + ':' + item.word;
+                            if (!seen.has(k)) {
+                                seen.add(k);
+                                results.push(enrichEntryDetails({
+                                    ...item,
+                                    word: `${term} → ${item.word}`,
+                                    speakText: item.word,
+                                    speakLang: 'en-US',
+                                    matchedFrom: note
+                                }));
+                            }
+                        }
+                    }
+                    if (wantJa && idx.zhJaMap.has(term)) {
+                        for (const item of idx.zhJaMap.get(term).slice(0, 3)) {
+                            const k = 'zh-ja:' + term + ':' + item.word;
+                            if (!seen.has(k)) {
+                                seen.add(k);
+                                results.push(enrichEntryDetails({
+                                    ...item,
+                                    word: `${term} → ${item.word}`,
+                                    speakText: item.sourceWord || item.word,
+                                    speakLang: 'ja-JP',
+                                    matchedFrom: note
+                                }));
+                            }
+                        }
+                    }
+                };
+
+                if (cleanZh) {
+                    collectZhHits(cleanZh, '');
+                    if (!results.length && cleanZh.length >= 2) {
+                        for (let i = 0; i < cleanZh.length && results.length < 18; i++) {
+                            const sub = cleanZh.slice(i);
+                            for (const dictKey of idx.zhSortedKeys) {
+                                if (sub.startsWith(dictKey)) {
+                                    collectZhHits(dictKey, '句中詞彙／文法解析');
+                                    i += Math.max(0, dictKey.length - 1);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return results;
+        }
+
+        async function renderDictionarySearch(queryText) {
+            const box = document.getElementById('dict-results-box');
+            const q = (queryText || '').trim();
+            if (!q) {
+                box.innerHTML = '<div style="font-size:13px;color:var(--muted);text-align:center;padding:22px 0;">請輸入中文、英文單字或日文詞彙進行離線查詢。</div>';
+                return;
+            }
+            const hits = await lookupOfflineDictionary(q, currentDictLangFilter);
+            if (!hits.length) {
+                box.innerHTML = `<div class="dict-entry-card">
+                    <div style="font-weight:800;font-size:14px;">找不到「${escapeHtml(q)}」的離線詞條</div>
+                    <div style="font-size:12.5px;color:var(--muted);line-height:1.5;">
+                        • 內建四向詞庫已收錄英漢、日漢、漢英、漢日核心字彙與句型，若為專有名詞或冷僻字，您可點擊右上角「＋ 匯入擴充詞庫」匯入自訂 JSON / TSV 字典檔。
+                    </div>
+                </div>`;
+                return;
+            }
+            box.innerHTML = hits.map(item => {
+                const tag = item.dirLabel || (item.lang === 'ja' ? '🇯🇵 日漢' : '🇬🇧 英漢');
+                const speakWord = item.speakText || item.word;
+                const speakLang = item.speakLang || (item.lang === 'ja' ? 'ja-JP' : 'en-US');
+                const grammarHtml = item.grammar
+                    ? `<div class="dict-sub-block">
+                        <div class="dict-sub-title">📘 文法與用法</div>
+                        <div style="white-space:pre-line;">${escapeHtml(item.grammar)}</div>
+                       </div>`
+                    : '';
+                const examplesHtml = (item.examples && item.examples.length)
+                    ? `<div class="dict-sub-block">
+                        <div class="dict-sub-title">💬 實用雙語例句</div>
+                        ${item.examples.map(ex => `
+                            <div>
+                                <div style="font-weight:600;">${escapeHtml(ex.orig)}</div>
+                                ${ex.zh ? `<div class="dict-ex-zh">${escapeHtml(ex.zh)}</div>` : ''}
+                            </div>
+                        `).join('')}
+                       </div>`
+                    : '';
+
+                return `<div class="dict-entry-card">
+                    <div class="dict-entry-head">
+                        <div class="dict-word-main">
+                            <span>${escapeHtml(item.word)}</span>
+                            ${item.reading ? `<span class="dict-reading">（${escapeHtml(item.reading)}）</span>` : ''}
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                            <button type="button" class="dict-mini-speak" data-dict-say="${escapeHtml(speakWord)}" data-dict-say-lang="${speakLang}" title="聆聽外語發音">🔊 發音</button>
+                            <span class="dict-lang-tag">${escapeHtml(tag)}</span>
+                        </div>
+                    </div>
+                    ${item.matchedFrom ? `<div class="dict-lemma-note">${escapeHtml(item.matchedFrom)}</div>` : ''}
+                    <div class="dict-meaning"><strong>字義：</strong>${escapeHtml(item.meaning)}</div>
+                    ${grammarHtml}
+                    ${examplesHtml}
+                </div>`;
+            }).join('');
+
+            box.querySelectorAll('[data-dict-say]').forEach(btn => {
+                btn.onclick = () => speakTextWithLang(btn.getAttribute('data-dict-say'), btn.getAttribute('data-dict-say-lang'));
+            });
+        }
+
+        function openDictionaryModal(initialText) {
+            const q = (initialText || (pendingSelection && pendingSelection.text) || '').trim();
+            hideSelectionPopover();
+            currentDictLangFilter = 'auto';
+            document.querySelectorAll('#dict-lang-tabs [data-dict-lang]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.dictLang === 'auto');
+            });
+            const inp = document.getElementById('dict-query-input');
+            inp.value = q;
+            openModal('dict-modal');
+            renderDictionarySearch(q);
+        }
+
+        function speakTextWithLang(text, langCode) {
+            const q = (text || '').trim();
+            if (!q) return;
+            if (!('speechSynthesis' in window)) {
+                showToast('此裝置不支援語音發音');
+                return;
+            }
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+            const utter = new SpeechSynthesisUtterance(q);
+            utter.lang = langCode || 'en-US';
+            utter.rate = 0.92;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function speakDictionaryQuery() {
+            const q = document.getElementById('dict-query-input').value.trim();
+            if (!q) return;
+            const det = currentDictLangFilter === 'auto' ? detectQueryLanguage(q) : currentDictLangFilter;
+            const langCode = det === 'ja' ? 'ja-JP' : (det === 'zh' || det === 'zh-en' || det === 'zh-ja' ? 'zh-TW' : 'en-US');
+            speakTextWithLang(q, langCode);
+        }
+
+        /* =========================================================
            17. 抽屜 / 彈窗控制與事件綁定
            ========================================================= */
         function closeAllDrawers() {
+            hideSelectionPopover();
             document.getElementById('backdrop').classList.add('hidden');
             document.querySelectorAll('.drawer, .modal').forEach(el => el.classList.add('hidden'));
         }
@@ -4796,6 +8796,83 @@
                 };
             });
 
+            // 反白懸浮列（字典 ＋ 六色螢光畫線，與右上角畫線註記完全連動）
+            const selPop = document.getElementById('selection-popover');
+            selPop.addEventListener('mousedown', (e) => e.preventDefault());
+            selPop.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+            document.getElementById('pop-dict-btn').onclick = () => {
+                openDictionaryModal(pendingSelection ? pendingSelection.text : '');
+            };
+            document.querySelectorAll('#pop-hl-colors .hl-dot').forEach(dot => {
+                dot.onclick = () => addHighlight(dot.dataset.color);
+            });
+
+            // 離線英日字典彈窗事件
+            document.getElementById('dict-search-btn').onclick = () => {
+                renderDictionarySearch(document.getElementById('dict-query-input').value);
+            };
+            document.getElementById('dict-query-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') renderDictionarySearch(e.target.value);
+            });
+            document.getElementById('dict-speak-btn').onclick = speakDictionaryQuery;
+            document.querySelectorAll('#dict-lang-tabs [data-dict-lang]').forEach(btn => {
+                btn.onclick = () => {
+                    currentDictLangFilter = btn.dataset.dictLang;
+                    document.querySelectorAll('#dict-lang-tabs [data-dict-lang]').forEach(x => x.classList.toggle('active', x === btn));
+                    renderDictionarySearch(document.getElementById('dict-query-input').value);
+                };
+            });
+            document.getElementById('dict-import-btn').onclick = () => document.getElementById('dict-file-input').click();
+            document.getElementById('dict-file-input').onchange = async (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const entries = [];
+                    const trimmed = text.trim();
+                    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+                        const parsed = JSON.parse(trimmed);
+                        const arr = Array.isArray(parsed) ? parsed : (parsed.entries || Object.entries(parsed).map(([k, v]) => ({ word: k, meaning: String(v) })));
+                        for (const it of arr) {
+                            if (it && it.word && it.meaning) {
+                                entries.push({
+                                    lang: it.lang || detectQueryLanguage(it.word),
+                                    word: String(it.word).trim(),
+                                    reading: String(it.reading || '').trim(),
+                                    meaning: String(it.meaning).trim()
+                                });
+                            }
+                        }
+                    } else {
+                        trimmed.split(/\r?\n/).forEach(line => {
+                            const parts = line.includes('\t') ? line.split('\t') : line.split('|');
+                            if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+                                const w = parts[0].trim();
+                                const hasReading = parts.length >= 3;
+                                entries.push({
+                                    lang: detectQueryLanguage(w),
+                                    word: w,
+                                    reading: hasReading ? parts[1].trim() : '',
+                                    meaning: (hasReading ? parts.slice(2).join('；') : parts[1]).trim()
+                                });
+                            }
+                        });
+                    }
+                    if (!entries.length) {
+                        showToast('未解析到有效詞條（支援 JSON 或 TSV/管線分隔格式）');
+                    } else {
+                        await dbPut('custom_dicts', { id: 'dict_' + Date.now(), name: file.name, entries });
+                        dictIndexCache = null;
+                        showToast(`已成功匯入 ${entries.length} 筆離線詞條！`);
+                        renderDictionarySearch(document.getElementById('dict-query-input').value);
+                    }
+                } catch (err) {
+                    showToast('匯入詞庫失敗，請確認檔案格式');
+                } finally {
+                    e.target.value = '';
+                }
+            };
+
             // 檔案匯入
             document.getElementById('file-input').addEventListener('change', async (e) => {
                 const file = e.target.files && e.target.files[0];
@@ -4928,11 +9005,26 @@
 
             document.addEventListener('selectionchange', () => {
                 if (!isTextFormat(currentBookType) && !(currentBookType === 'pdf' && settings.pdfReflow)) return;
-                const sel = window.getSelection().toString().trim();
+                const selObj = window.getSelection();
+                const sel = selObj ? selObj.toString().trim() : '';
                 if (sel) {
-                    pendingSelection = { text: sel, pageIdx: isTextFormat(currentBookType) ? txtPageIdx : null };
+                    pendingSelection = {
+                        text: sel,
+                        pageIdx: isTextFormat(currentBookType) ? txtPageIdx : null,
+                        pdfPage: currentBookType === 'pdf' ? pdfPageNum : null
+                    };
                     updateSelectionBadge();
+                    positionPopoverFromMainSelection();
+                } else {
+                    hideSelectionPopover();
                 }
+            });
+            ['txt-viewer', 'pdf-reflow-view'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('mouseup', () => setTimeout(positionPopoverFromMainSelection, 20));
+                el.addEventListener('touchend', () => setTimeout(positionPopoverFromMainSelection, 40));
+                el.addEventListener('scroll', hideSelectionPopover, { passive: true });
             });
 
             window.addEventListener('keydown', (e) => {
