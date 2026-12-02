@@ -1,21 +1,15 @@
-/**
- * E-Ink 電子書閱讀器離線快取腳本 (Service Worker)
- * 每次更新 index.html 上傳至 GitHub 時，請將下方的版本號調高，
- * 讓電子紙或手機端自動清除舊快取並載入最新版畫面。
- */
-
-const CACHE_NAME = 'eink-reader-offline-v37';
+const CACHE_NAME = 'eink-reader-offline-v50';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './bookmark_2.png',
   './libs/jszip.min.js',
   './libs/epub.min.js'
 ];
 
 const OPTIONAL_ASSETS = [
+  './bookmark_2.png',
   './libs/opencc.min.js',
   './libs/pdf.min.js',
   './libs/pdf.worker.min.js',
@@ -27,7 +21,15 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       const allAssets = [...CORE_ASSETS, ...OPTIONAL_ASSETS];
       await Promise.all(
-        allAssets.map((url) => cache.add(url).catch(() => {}))
+        allAssets.map(async (url) => {
+          try {
+            const res = await fetch(url);
+            const ctype = (res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && (!url.endsWith('.js') || !ctype.includes('text/html'))) {
+              await cache.put(url, res);
+            }
+          } catch (e) {}
+        })
       );
     })
   );
@@ -64,7 +66,12 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match('./index.html'));
+        .catch(() => {
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+          return new Response('', { status: 404, statusText: 'Not Found' });
+        });
     })
   );
 });
