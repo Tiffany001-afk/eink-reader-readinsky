@@ -2341,6 +2341,7 @@
                 manager: 'default',
                 spread: 'none',
                 minSpreadWidth: 99999,
+                gap: settings.direction === 'vertical' ? 0 : undefined,
                 defaultDirection: targetDir,
                 allowScriptedContent: false
             });
@@ -2366,6 +2367,15 @@
             });
 
             epubRendition.on('rendered', () => {
+                if (settings.direction === 'vertical' && epubRendition) {
+                    epubRendition.getContents().forEach(c => {
+                        if (c && c.document && c.document.body && c.document.body.style) {
+                            c.document.body.style.setProperty('padding-left', '0px', 'important');
+                            c.document.body.style.setProperty('padding-right', '0px', 'important');
+                            c.document.body.style.setProperty('column-gap', '0px', 'important');
+                        }
+                    });
+                }
                 setTimeout(() => expandEpubViews(), 60);
             });
 
@@ -2423,7 +2433,15 @@
             const isVert = settings.direction === 'vertical';
             const box = layoutViewportFrame();
 
-            doc.querySelectorAll('p, span, div, font, li, blockquote, h1, h2, h3, h4, h5, h6').forEach(el => {
+            if (isVert && doc.body.style) {
+                doc.body.style.setProperty('padding-left', '0px', 'important');
+                doc.body.style.setProperty('padding-right', '0px', 'important');
+                doc.body.style.setProperty('padding-top', '0px', 'important');
+                doc.body.style.setProperty('padding-bottom', '0px', 'important');
+                doc.body.style.setProperty('column-gap', '0px', 'important');
+            }
+
+            doc.querySelectorAll('p, span, div, font, li, blockquote, section, article, ul, ol, figure, h1, h2, h3, h4, h5, h6').forEach(el => {
                 if (el.style) {
                     el.style.removeProperty('background');
                     el.style.removeProperty('background-color');
@@ -2432,10 +2450,17 @@
                     el.style.removeProperty('font-size');
                     el.style.removeProperty('line-height');
                     if (isVert) {
+                        const tag = el.tagName ? el.tagName.toLowerCase() : '';
                         el.style.setProperty('margin-top', '0', 'important');
                         el.style.setProperty('margin-bottom', '0', 'important');
                         el.style.setProperty('padding-top', '0', 'important');
                         el.style.setProperty('padding-bottom', '0', 'important');
+                        el.style.setProperty('padding-left', '0', 'important');
+                        el.style.setProperty('padding-right', '0', 'important');
+                        el.style.setProperty('margin-right', '0', 'important');
+                        el.style.setProperty('margin-left', /^h[1-6]$/.test(tag) ? (box.linePx + 'px') : '0', 'important');
+                        el.style.setProperty('border-left-width', '0', 'important');
+                        el.style.setProperty('border-right-width', '0', 'important');
                     }
                 }
             });
@@ -2459,6 +2484,22 @@
                 if (el.parentElement && el.parentElement.style) {
                     el.parentElement.style.setProperty('text-indent', '0', 'important');
                     el.parentElement.style.setProperty('break-inside', 'avoid', 'important');
+                }
+                if (isVert) {
+                    const snapImgGrid = () => {
+                        const rw = Math.ceil(el.getBoundingClientRect().width || 0);
+                        if (rw > 0 && el.style) {
+                            const rem = rw % box.linePx;
+                            const padL = rem === 0 ? 0 : (box.linePx - rem);
+                            el.style.setProperty('margin-right', '0px', 'important');
+                            el.style.setProperty('margin-left', padL + 'px', 'important');
+                        }
+                    };
+                    if (el.tagName.toLowerCase() === 'img' && !el.complete) {
+                        el.addEventListener('load', () => { snapImgGrid(); expandEpubViews(); }, { once: true });
+                    } else {
+                        requestAnimationFrame(snapImgGrid);
+                    }
                 }
             });
 
@@ -2556,13 +2597,18 @@
                     'max-height': `${box.height}px !important`,
                     ...(isVert ? {
                         'padding': '0 !important',
+                        'padding-left': '0 !important',
+                        'padding-right': '0 !important',
+                        'border': '0 !important',
                         'overflow-y': 'hidden !important',
                         'column-width': 'auto !important',
                         '-webkit-column-width': 'auto !important',
                         'column-count': 'auto !important',
+                        'column-gap': '0 !important',
+                        '-webkit-column-gap': '0 !important',
                         'columns': 'auto !important',
                         'width': 'auto !important',
-                        'min-width': `${box.width}px !important`
+                        'min-width': '100% !important'
                     } : {
                         'padding-top': '0 !important',
                         'padding-bottom': '0 !important',
@@ -2570,7 +2616,7 @@
                         'column-fill': 'auto !important'
                     })
                 },
-                'p, span, div, li, blockquote, font, h1, h2, h3, h4, h5, h6': {
+                'p, span, div, li, blockquote, font, section, article, ul, ol, figure, h1, h2, h3, h4, h5, h6': {
                     'color': `${textColor} !important`,
                     'background': 'transparent !important',
                     'background-color': 'transparent !important',
@@ -2579,8 +2625,40 @@
                     'text-orientation': isVert ? 'upright !important' : 'inherit !important',
                     'font-feature-settings': isVert ? '"vert" 1, "vrt2" 1 !important' : 'inherit !important',
                     'hanging-punctuation': 'none !important',
-                    ...(isVert ? { 'margin-top': '0 !important', 'margin-bottom': '0 !important' } : {})
+                    ...(isVert ? {
+                        'margin-top': '0 !important',
+                        'margin-bottom': '0 !important',
+                        'margin-left': '0 !important',
+                        'margin-right': '0 !important',
+                        'padding-top': '0 !important',
+                        'padding-bottom': '0 !important',
+                        'padding-left': '0 !important',
+                        'padding-right': '0 !important',
+                        'border-left': '0 !important',
+                        'border-right': '0 !important'
+                    } : {})
                 },
+                ...(isVert ? {
+                    'h1, h2, h3, h4, h5, h6': {
+                        'font-size': `${Math.min(Math.round(settings.fontSize * 1.2), Math.max(settings.fontSize, box.linePx - 2))}px !important`,
+                        'line-height': `${box.linePx}px !important`,
+                        'margin-left': `${box.linePx}px !important`,
+                        'margin-right': '0 !important'
+                    },
+                    'hr': {
+                        'width': `${box.linePx}px !important`,
+                        'margin': '0 !important',
+                        'padding': '0 !important',
+                        'border': '0 !important'
+                    },
+                    'ruby': {
+                        'line-height': `${box.linePx}px !important`
+                    },
+                    'rt': {
+                        'font-size': '0.45em !important',
+                        'line-height': '1 !important'
+                    }
+                } : {}),
                 'img, svg': {
                     'max-width': `${box.width - 12}px !important`,
                     'max-height': `${box.height - 12}px !important`,
@@ -4508,6 +4586,11 @@
                     const box = layoutViewportFrame();
                     const dirChanged = lastEpubDirection !== settings.direction;
                     lastEpubDirection = settings.direction;
+                    const targetGap = settings.direction === 'vertical' ? 0 : undefined;
+                    if (epubRendition.settings) epubRendition.settings.gap = targetGap;
+                    if (epubRendition.manager && epubRendition.manager.settings) {
+                        epubRendition.manager.settings.gap = targetGap;
+                    }
                     if (reapplyTheme) applyEpubTheme();
                     epubRendition.resize(box.width, box.height);
                     if (dirChanged) {
