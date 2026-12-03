@@ -2523,13 +2523,15 @@
                     'font-size': `${settings.fontSize}px !important`,
                     'line-height': `${box.linePx}px !important`,
                     'letter-spacing': `${settings.letterSpacing}em !important`,
-                    'writing-mode': isVert ? 'vertical-rl !important' : 'horizontal-tb !important',
-                    '-webkit-writing-mode': isVert ? 'vertical-rl !important' : 'horizontal-tb !important',
-                    'text-orientation': isVert ? 'upright !important' : 'mixed !important',
-                    '-webkit-text-orientation': isVert ? 'upright !important' : 'mixed !important',
-                    'font-feature-settings': isVert ? '"vert" 1, "vrt2" 1 !important' : 'normal !important',
-                    'font-variant-east-asian': isVert ? 'full-width !important' : 'normal !important',
-                    'hanging-punctuation': 'none !important'
+                    // 關鍵修正：html 維持 horizontal-tb，避免 epub.js 誤切為上下捲動軸線
+                    'writing-mode': 'horizontal-tb !important',
+                    '-webkit-writing-mode': 'horizontal-tb !important',
+                    'direction': 'ltr !important',
+                    'height': `${box.height}px !important`,
+                    'max-height': `${box.height}px !important`,
+                    'overflow-y': 'hidden !important',
+                    'margin': '0 !important',
+                    'padding': '0 !important'
                 },
                 'body': {
                     'color': `${textColor} !important`,
@@ -2539,25 +2541,32 @@
                     'font-size': `${settings.fontSize}px !important`,
                     'line-height': `${box.linePx}px !important`,
                     'letter-spacing': `${settings.letterSpacing}em !important`,
+                    // 直排只套用在 body，搭配鎖死高度讓文字撞到底部自動往左換行
                     'writing-mode': isVert ? 'vertical-rl !important' : 'horizontal-tb !important',
                     '-webkit-writing-mode': isVert ? 'vertical-rl !important' : 'horizontal-tb !important',
+                    'direction': 'ltr !important',
                     'text-orientation': isVert ? 'upright !important' : 'mixed !important',
                     '-webkit-text-orientation': isVert ? 'upright !important' : 'mixed !important',
                     'font-feature-settings': isVert ? '"vert" 1, "vrt2" 1 !important' : 'normal !important',
                     'font-variant-east-asian': isVert ? 'full-width !important' : 'normal !important',
                     'hanging-punctuation': 'none !important',
                     'margin': '0 !important',
-                    'padding-top': '0 !important',
-                    'padding-bottom': '0 !important',
                     'box-sizing': 'border-box !important',
                     'height': `${box.height}px !important`,
-                    'overflow': 'visible !important',
+                    'max-height': `${box.height}px !important`,
                     ...(isVert ? {
+                        'padding': '0 !important',
+                        'overflow-y': 'hidden !important',
                         'column-width': 'auto !important',
                         '-webkit-column-width': 'auto !important',
                         'column-count': 'auto !important',
-                        'width': 'auto !important'
+                        'columns': 'auto !important',
+                        'width': 'auto !important',
+                        'min-width': `${box.width}px !important`
                     } : {
+                        'padding-top': '0 !important',
+                        'padding-bottom': '0 !important',
+                        'overflow': 'visible !important',
                         'column-fill': 'auto !important'
                     })
                 },
