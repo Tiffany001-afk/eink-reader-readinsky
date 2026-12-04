@@ -1372,23 +1372,24 @@
     <div id="dict-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('dict-modal')">
         <div class="modal-card">
             <div class="modal-header">
-                <span>📖 100% 離線四向雙語字典</span>
+                <span>📖 網路翻譯與五向學習字典</span>
                 <button type="button" class="modal-close" onclick="closeModal('dict-modal')">✕</button>
             </div>
             <div class="modal-body">
                 <div style="display:flex;gap:6px;">
-                    <input type="text" id="dict-query-input" class="input-box" placeholder="輸入英文、日文或中文詞句..." oninput="scheduleOfflineDictSearch()" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();searchOfflineDict();}">
+                    <input type="text" id="dict-query-input" class="input-box" placeholder="輸入中文、英文或日文單字／句子..." oninput="scheduleOfflineDictSearch()" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();searchOfflineDict();}">
                     <button type="button" class="btn btn-primary" onclick="searchOfflineDict()">查詢</button>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                     <div class="chip-group" id="dict-dir-group">
                         <button type="button" class="chip active" data-d="auto" onclick="setDictMode('auto')">自動偵測</button>
+                        <button type="button" class="chip" data-d="zh2zh" onclick="setDictMode('zh2zh')">中文字典</button>
                         <button type="button" class="chip" data-d="en2zh" onclick="setDictMode('en2zh')">英→漢</button>
                         <button type="button" class="chip" data-d="ja2zh" onclick="setDictMode('ja2zh')">日→漢</button>
                         <button type="button" class="chip" data-d="zh2en" onclick="setDictMode('zh2en')">漢→英</button>
                         <button type="button" class="chip" data-d="zh2ja" onclick="setDictMode('zh2ja')">漢→日</button>
                     </div>
-                    <button type="button" class="btn btn-soft" style="padding:4px 9px;font-size:11.5px;" onclick="document.getElementById('dict-file-input').click()">＋ 匯入擴充詞庫</button>
+                    <button type="button" class="btn btn-soft" style="padding:4px 9px;font-size:11.5px;" onclick="document.getElementById('dict-file-input').click()">＋ 匯入離線詞庫</button>
                 </div>
                 <div id="dict-results-box" style="display:flex;flex-direction:column;gap:8px;"></div>
             </div>
@@ -3824,22 +3825,50 @@
             _dictIndexCache = null;
         }
 
-        function parseDictTsvText(text, defaultDir = null) {
+        let shardedDictMeta = null;
+        const shardCacheMap = new Map(); // url -> { exactMap, readMap, list }
+        const MAX_SHARD_CACHE = 6;
+        let _dictSearchSeq = 0;
+
+        function parseDictTsvText(text, defaultDir = null, skipAutoFill = false) {
             const out = [];
             if (!text) return out;
             const lines = text.split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                if (!line || line.startsWith('#')) continue;
+                const line = lines[i];
+                if (!line || line.charCodeAt(0) === 35) continue; // '#'
                 const cols = line.split('\t');
                 const w = (cols[0] || '').trim();
                 const def = (cols[1] || '').trim();
                 if (!w || !def) continue;
+                // 略過 V4 標題列 (word\ttranslation\t...)
+                if (i === 0 && w.toLowerCase() === 'word' && def.toLowerCase() === 'translation') continue;
                 const read = (cols[2] || '').trim();
-                const pos = (cols[3] || '詞彙').trim();
+                const pos = (cols[3] || '').trim();
                 let gram = (cols[4] || '').trim();
-                let ex1 = (cols[5] || '').trim();
-                let ex2 = (cols[6] || '').trim();
+                let detailDef = '';
+                let ex1 = '', ex1Tr = '', ex2 = '', ex2Tr = '', ex3 = '', ex3Tr = '';
+                let syn = '', ant = '', vari = '', cat = '', lvl = '';
+
+                // 同時相容舊版 7 欄 (col5=ex1, col6=ex2) 與 V4 18 欄格式
+                if (cols.length >= 8 || (cols.length >= 6 && (cols[6] || '').trim())) {
+                    detailDef = (cols[5] || '').trim();
+                    ex1 = (cols[6] || '').trim();
+                    ex1Tr = (cols[7] || '').trim();
+                    ex2 = (cols[8] || '').trim();
+                    ex2Tr = (cols[9] || '').trim();
+                    ex3 = (cols[10] || '').trim();
+                    ex3Tr = (cols[11] || '').trim();
+                    syn = (cols[12] || '').trim();
+                    ant = (cols[13] || '').trim();
+                    vari = (cols[14] || '').trim();
+                    cat = (cols[15] || '').trim();
+                    lvl = (cols[16] || '').trim();
+                } else {
+                    ex1 = (cols[5] || '').trim();
+                    ex1Tr = (cols[6] || '').trim();
+                }
+
                 let dir = defaultDir;
                 if (!dir) {
                     if (/[\u3040-\u30ff]/.test(w)) dir = 'ja2zh';
@@ -3847,18 +3876,101 @@
                     else if (/[\u3040-\u30ff]/.test(def) || /[\u3040-\u30ff]/.test(read)) dir = 'zh2ja';
                     else dir = 'zh2en';
                 }
-                if (!gram || !ex1) {
-                    const auto = buildAutoGrammarAndExample(dir, w, pos, def, read);
+                if (!skipAutoFill && (!gram || !ex1)) {
+                    const auto = buildAutoGrammarAndExample(dir, w, pos || '詞彙', def, read);
                     if (!gram) gram = auto.gram;
-                    if (!ex1) { ex1 = auto.ex1; ex2 = auto.ex2; }
+                    if (!ex1) { ex1 = auto.ex1; ex1Tr = auto.ex2; }
                 }
-                out.push({ dir, w, def, read, pos, gram, ex1, ex2 });
+                out.push({
+                    dir, w, def, read, pos: pos || '詞彙', gram, detailDef,
+                    ex1, ex2: ex1Tr, ex2a: ex2, ex2b: ex2Tr, ex3a: ex3, ex3b: ex3Tr,
+                    syn, ant, vari, cat, lvl
+                });
             }
             return out;
         }
 
+        function getShardBucketKey(dir, word) {
+            const w = String(word || '').trim();
+            if (!w) return null;
+            if (dir === 'en2zh') {
+                const c = w[0].toLowerCase();
+                return (c >= 'a' && c <= 'z') ? c : '_';
+            }
+            const code = w.charCodeAt(0) % (shardedDictMeta && shardedDictMeta.cjkMod ? shardedDictMeta.cjkMod : 16);
+            return String(code).padStart(2, '0');
+        }
+
+        async function fetchDictShard(dir, bucket) {
+            if (!shardedDictMeta || !bucket) return null;
+            const url = `./dicts/${dir}_${bucket}.tsv`;
+            if (shardCacheMap.has(url)) {
+                const hit = shardCacheMap.get(url);
+                // LRU refresh
+                shardCacheMap.delete(url);
+                shardCacheMap.set(url, hit);
+                return hit;
+            }
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const ctype = (res.headers.get('content-type') || '').toLowerCase();
+                if (ctype.includes('text/html')) return null;
+                const txt = await res.text();
+                const list = parseDictTsvText(txt, dir, true);
+                const exactMap = new Map();
+                const readMap = new Map();
+                const addM = (map, k, item) => {
+                    if (!k) return;
+                    let arr = map.get(k);
+                    if (!arr) { arr = []; map.set(k, arr); }
+                    arr.push(item);
+                };
+                for (let i = 0; i < list.length; i++) {
+                    const it = list[i];
+                    if (dir === 'en2zh') {
+                        addM(exactMap, it.w.toLowerCase(), it);
+                    } else if (dir === 'ja2zh') {
+                        addM(exactMap, it.w, it);
+                        if (it.read) addM(readMap, toHiragana(it.read), it);
+                    } else {
+                        addM(exactMap, it.w, it);
+                    }
+                }
+                const shardObj = { exactMap, readMap, list };
+                if (shardCacheMap.size >= MAX_SHARD_CACHE) {
+                    const oldestKey = shardCacheMap.keys().next().value;
+                    shardCacheMap.delete(oldestKey);
+                }
+                shardCacheMap.set(url, shardObj);
+                return shardObj;
+            } catch (e) {
+                return null;
+            }
+        }
+
         async function loadExternalGitHubDicts() {
             if (window.location.protocol === 'file:') return;
+            // 優先偵測 V4 分片大詞庫（190 萬筆，按需載入、不佔記憶體）
+            try {
+                const res = await fetch('./dicts/index.json');
+                if (res.ok) {
+                    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+                    if (!ctype.includes('text/html')) {
+                        const meta = await res.json();
+                        if (meta && meta.total) {
+                            shardedDictMeta = meta;
+                            const dictModal = document.getElementById('dict-modal');
+                            if (dictModal && !dictModal.classList.contains('hidden')) {
+                                searchOfflineDict();
+                            }
+                            return;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            // 若無分片索引，相容舊版小型單檔詞庫
             const files = [
                 { url: './dicts/en2zh.tsv', dir: 'en2zh' },
                 { url: './dicts/ja2zh.tsv', dir: 'ja2zh' },
@@ -3889,7 +4001,7 @@
 
         function scheduleOfflineDictSearch() {
             clearTimeout(_dictSearchTimer);
-            _dictSearchTimer = setTimeout(() => searchOfflineDict(), 160);
+            _dictSearchTimer = setTimeout(() => searchOfflineDict(), 400);
         }
 
         function buildAutoGrammarAndExample(dir, w, pos, def, read) {
@@ -4066,22 +4178,497 @@
             return [...new Set(cands.filter(Boolean))];
         }
 
-        function speakDictText(text, lang) {
-            if (!('speechSynthesis' in window)) return;
+        let _dictAudioPlayer = null;
+        function speakDictText(text, lang, audioUrl = '') {
+            if (_dictAudioPlayer) {
+                try { _dictAudioPlayer.pause(); } catch (e) {}
+                _dictAudioPlayer = null;
+            }
+            if (audioUrl && /^https?:\/\//.test(audioUrl)) {
+                try {
+                    _dictAudioPlayer = new Audio(audioUrl);
+                    _dictAudioPlayer.play().catch(() => speakDictViaSpeechSynthesis(text, lang));
+                    return;
+                } catch (e) {}
+            }
+            speakDictViaSpeechSynthesis(text, lang);
+        }
+
+        function speakDictViaSpeechSynthesis(text, lang) {
+            if (!('speechSynthesis' in window) || !text) return;
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(text);
-            u.lang = lang;
-            u.rate = 0.95;
+            u.lang = lang || 'zh-TW';
+            u.rate = 0.94;
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (lang === 'zh-TW') {
+                const v = voices.find(v => /zh[-_]TW/i.test(v.lang)) || voices.find(v => /^zh/i.test(v.lang));
+                if (v) u.voice = v;
+            } else if (lang === 'ja-JP') {
+                const v = voices.find(v => /ja[-_]JP/i.test(v.lang)) || voices.find(v => /^ja/i.test(v.lang));
+                if (v) u.voice = v;
+            } else if (lang === 'en-US') {
+                const v = voices.find(v => /en[-_]US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+                if (v) u.voice = v;
+            }
             window.speechSynthesis.speak(u);
         }
 
-        function searchOfflineDict() {
+        const onlineDictCache = new Map();
+
+        async function fetchJsonWithTimeout(url, timeoutMs = 6500) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+                const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) {
+                return null;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        async function fetchOnlineTranslate(text, sl, tl) {
+            const q = String(text || '').trim();
+            if (!q) return null;
+            const cacheKey = `tr|${sl}|${tl}|${q}`;
+            if (onlineDictCache.has(cacheKey)) return onlineDictCache.get(cacheKey);
+
+            // 主線路：Google Translate 公開端點（支援多詞性釋義、讀音與例句）
+            const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&dt=rm&dt=ex&q=${encodeURIComponent(q)}`;
+            const data = await fetchJsonWithTimeout(gUrl, 6500);
+            if (Array.isArray(data) && Array.isArray(data[0])) {
+                let translated = '';
+                let reading = '';
+                let srcReading = '';
+                for (const seg of data[0]) {
+                    if (Array.isArray(seg)) {
+                        if (typeof seg[0] === 'string') translated += seg[0];
+                        if (seg[0] === null && seg[1] === null) {
+                            if (typeof seg[2] === 'string' && seg[2]) reading = seg[2];
+                            if (typeof seg[3] === 'string' && seg[3]) srcReading = seg[3];
+                        }
+                    }
+                }
+                const dictGroups = [];
+                if (Array.isArray(data[1])) {
+                    for (const grp of data[1]) {
+                        if (Array.isArray(grp) && grp[0] && Array.isArray(grp[1])) {
+                            dictGroups.push({ pos: String(grp[0]), terms: grp[1].slice(0, 6).map(String) });
+                        }
+                    }
+                }
+                const examples = [];
+                if (Array.isArray(data[13]) && Array.isArray(data[13][0])) {
+                    for (const ex of data[13][0].slice(0, 3)) {
+                        if (Array.isArray(ex) && typeof ex[0] === 'string') {
+                            examples.push(ex[0].replace(/<[^>]+>/g, '').trim());
+                        }
+                    }
+                }
+                const out = {
+                    translated: translated.trim(),
+                    reading: reading.trim(),
+                    srcReading: srcReading.trim(),
+                    dictGroups,
+                    examples,
+                    detectedLang: typeof data[2] === 'string' ? data[2] : sl
+                };
+                if (out.translated) {
+                    onlineDictCache.set(cacheKey, out);
+                    return out;
+                }
+            }
+
+            // 備援線路：MyMemory 翻譯 API
+            const mmLang = (l) => l === 'zh-TW' ? 'zh-TW' : l === 'ja' ? 'ja' : 'en';
+            const mUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${mmLang(sl)}|${mmLang(tl)}`;
+            const mData = await fetchJsonWithTimeout(mUrl, 6500);
+            if (mData && mData.responseData && mData.responseData.translatedText) {
+                const out = {
+                    translated: String(mData.responseData.translatedText).trim(),
+                    reading: '', srcReading: '', dictGroups: [], examples: [], detectedLang: sl
+                };
+                onlineDictCache.set(cacheKey, out);
+                return out;
+            }
+            return null;
+        }
+
+        async function fetchFreeEnglishDict(word) {
+            const clean = String(word || '').trim().toLowerCase().replace(/[^a-z'-]/g, '');
+            if (!clean || clean.includes(' ')) return null;
+            const cacheKey = `freedict|${clean}`;
+            if (onlineDictCache.has(cacheKey)) return onlineDictCache.get(cacheKey);
+            const data = await fetchJsonWithTimeout(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`, 5500);
+            if (!Array.isArray(data) || !data[0]) return null;
+            const entry = data[0];
+            let phonetic = entry.phonetic || '';
+            let audioUrl = '';
+            if (Array.isArray(entry.phonetics)) {
+                for (const p of entry.phonetics) {
+                    if (!phonetic && p.text) phonetic = p.text;
+                    if (!audioUrl && p.audio && /^https?:\/\//.test(p.audio)) audioUrl = p.audio;
+                }
+            }
+            const meanings = [];
+            const synonyms = new Set();
+            const antonyms = new Set();
+            if (Array.isArray(entry.meanings)) {
+                for (const m of entry.meanings.slice(0, 4)) {
+                    const pos = m.partOfSpeech || '';
+                    (m.synonyms || []).slice(0, 4).forEach(s => synonyms.add(s));
+                    (m.antonyms || []).slice(0, 4).forEach(a => antonyms.add(a));
+                    const defs = (m.definitions || []).slice(0, 2).map(d => ({
+                        def: d.definition || '',
+                        ex: d.example || ''
+                    }));
+                    meanings.push({ pos, defs });
+                }
+            }
+            const res = {
+                word: entry.word || clean,
+                phonetic,
+                audioUrl,
+                meanings,
+                synonyms: Array.from(synonyms).slice(0, 6),
+                antonyms: Array.from(antonyms).slice(0, 6)
+            };
+            onlineDictCache.set(cacheKey, res);
+            return res;
+        }
+
+        async function fetchMoedictEntry(word) {
+            const clean = String(word || '').trim();
+            if (!clean) return null;
+            const trad = convertZhForce(clean, 's2t');
+            const cacheKey = `moedict|${trad}`;
+            if (onlineDictCache.has(cacheKey)) return onlineDictCache.get(cacheKey);
+
+            let data = await fetchJsonWithTimeout(`https://www.moedict.tw/uni/${encodeURIComponent(trad)}`, 6000);
+            if (!data && trad !== clean) {
+                data = await fetchJsonWithTimeout(`https://www.moedict.tw/uni/${encodeURIComponent(clean)}`, 6000);
+            }
+            if (!data || !Array.isArray(data.heteronyms) || !data.heteronyms.length) return null;
+            onlineDictCache.set(cacheKey, data);
+            return data;
+        }
+
+        function mapPosToZh(pos) {
+            const p = String(pos || '').toLowerCase().trim();
+            const map = {
+                noun: '名詞 (n.)', verb: '動詞 (v.)', adjective: '形容詞 (adj.)',
+                adverb: '副詞 (adv.)', pronoun: '代名詞 (pron.)', preposition: '介系詞 (prep.)',
+                conjunction: '連接詞 (conj.)', interjection: '感嘆詞 (int.)',
+                auxiliary: '助動詞 (aux.)', '名詞': '名詞', '動詞': '動詞', '形容詞': '形容詞', '副詞': '副詞'
+            };
+            return map[p] || pos || '';
+        }
+
+        function buildOnlineGrammarNote(dir, word, posList, extra = '') {
+            const posText = posList.filter(Boolean).map(mapPosToZh).join('、');
+            if (dir === 'en2zh' || dir === 'zh2en') {
+                const tips = [];
+                if (posText) tips.push(`詞性：${posText}`);
+                const low = posList.join(' ').toLowerCase();
+                if (low.includes('verb')) tips.push('可依主詞與時態變化（過去式／進行式／第三人稱單數）');
+                if (low.includes('noun')) tips.push('作名詞使用時可搭配冠詞（a/an/the）或修飾語');
+                if (low.includes('adjective')) tips.push('可置於名詞前修飾，或置於 be 動詞後作補語');
+                if (low.includes('adverb')) tips.push('用來修飾動詞、形容詞或整句語氣');
+                if (extra) tips.push(extra);
+                return tips.join('；') || '英文常用實詞，可依語境搭配時態與介系詞使用。';
+            }
+            if (dir === 'ja2zh' || dir === 'zh2ja') {
+                const tips = [];
+                if (posText) tips.push(`詞性：${posText}`);
+                const w = String(word || '');
+                if (/する$/.test(w)) tips.push('サ變動詞，敬體為「〜します」、過去式為「〜しました」');
+                else if (/[い]$/.test(w) && posText.includes('形容詞')) tips.push('イ形容詞，可直接修飾名詞，否定形將「い」改為「くない」');
+                else if (/[るうくぐすつぬぶむ]$/.test(w) && posText.includes('動詞')) tips.push('日文動詞，可依語境變化為ます形、て形或た形');
+                else if (posText.includes('名詞')) tips.push('日文名詞，常搭配助詞「は／が／を／に／で」構成句子');
+                if (extra) tips.push(extra);
+                return tips.join('；') || '日文常用表達，書面與口語皆常見。';
+            }
+            return extra || (posText ? `詞性：${posText}` : '中文詞彙');
+        }
+
+        async function queryOnlineDictByDir(dir, raw) {
+            if (!navigator.onLine) return [];
+            const cards = [];
+
+            // 1. 中文字典（教育部萌典 API）
+            if (dir === 'zh2zh') {
+                const clean = raw.replace(/[\s「」『』、。，！？；：.,!?;:]/g, '');
+                if (!clean) return [];
+                const moe = await fetchMoedictEntry(clean);
+                if (moe) {
+                    const radicalInfo = moe.radical ? `部首：${moe.radical}${moe.stroke_count ? `（共 ${moe.stroke_count} 畫）` : ''}` : '';
+                    for (const het of moe.heteronyms.slice(0, 3)) {
+                        const reading = [het.bopomofo, het.pinyin].filter(Boolean).join(' ｜ ');
+                        const defs = Array.isArray(het.definitions) ? het.definitions : [];
+                        const posSet = [...new Set(defs.map(d => d.type).filter(Boolean))];
+                        const defLines = defs.slice(0, 5).map((d, i) => `${i + 1}. ${d.type ? `〔${d.type}〕` : ''}${d.def || ''}`);
+                        const exList = [];
+                        for (const d of defs) {
+                            if (Array.isArray(d.example)) {
+                                d.example.forEach(e => { if (e && exList.length < 3) exList.push({ a: e.replace(/^如：「?|」?$/g, ''), b: '' }); });
+                            }
+                            if (Array.isArray(d.quote)) {
+                                d.quote.forEach(q => { if (q && exList.length < 3) exList.push({ a: q, b: '（經典出處／引例）' }); });
+                            }
+                        }
+                        if (!exList.length) {
+                            exList.push({ a: `例：在閱讀文章時，「${moe.title || clean}」常用於表達上述詞義。`, b: '' });
+                        }
+                        const syns = [...new Set(defs.flatMap(d => (d.synonyms ? String(d.synonyms).split(/[,、]/) : [])))].filter(Boolean).slice(0, 6);
+                        const ants = [...new Set(defs.flatMap(d => (d.antonyms ? String(d.antonyms).split(/[,、]/) : [])))].filter(Boolean).slice(0, 6);
+                        const gramParts = [];
+                        if (posSet.length) gramParts.push(`詞性分類：${posSet.join('、')}`);
+                        if (radicalInfo) gramParts.push(radicalInfo);
+                        if (!gramParts.length) gramParts.push(clean.length === 4 ? '四字成語／詞組，可作謂語、定語或狀語使用。' : '中文詞彙，可依語境搭配上下文使用。');
+                        cards.push({
+                            dir: 'zh2zh',
+                            w: moe.title || clean,
+                            read: reading,
+                            pos: posSet.join(' / ') || (clean.length === 4 ? '成語' : '詞彙'),
+                            def: defLines.join('\n'),
+                            detailDef: '',
+                            gram: gramParts.join('；'),
+                            examples: exList,
+                            syn: syns.join('、'),
+                            ant: ants.join('、'),
+                            speakText: moe.title || clean,
+                            speakLang: 'zh-TW',
+                            audioUrl: '',
+                            isOnline: true,
+                            sourceLabel: '教育部萌典'
+                        });
+                    }
+                    return cards;
+                }
+                // 若整個詞組萌典未收錄，嘗試拆字查詢前 3 個不重複漢字
+                const chars = [...new Set(Array.from(convertZhForce(clean, 's2t')).filter(c => /[\u4e00-\u9fff]/.test(c)))].slice(0, 3);
+                if (chars.length > 1) {
+                    const charResults = await Promise.all(chars.map(ch => fetchMoedictEntry(ch)));
+                    for (const chMoe of charResults) {
+                        if (!chMoe || !chMoe.heteronyms || !chMoe.heteronyms[0]) continue;
+                        const het = chMoe.heteronyms[0];
+                        const defs = (het.definitions || []).slice(0, 3);
+                        const posSet = [...new Set(defs.map(d => d.type).filter(Boolean))];
+                        const exList = [];
+                        for (const d of defs) {
+                            if (Array.isArray(d.example) && d.example[0] && exList.length < 2) exList.push({ a: d.example[0], b: '' });
+                        }
+                        cards.push({
+                            dir: 'zh2zh',
+                            w: chMoe.title,
+                            read: [het.bopomofo, het.pinyin].filter(Boolean).join(' ｜ '),
+                            pos: posSet.join(' / ') || '單字',
+                            def: defs.map((d, i) => `${i + 1}. ${d.type ? `〔${d.type}〕` : ''}${d.def || ''}`).join('\n'),
+                            gram: chMoe.radical ? `單字拆解｜部首：${chMoe.radical}${chMoe.stroke_count ? `（${chMoe.stroke_count} 畫）` : ''}` : '單字解析',
+                            examples: exList,
+                            speakText: chMoe.title,
+                            speakLang: 'zh-TW',
+                            audioUrl: '',
+                            isOnline: true,
+                            sourceLabel: '萌典拆字'
+                        });
+                    }
+                }
+                return cards;
+            }
+
+            // 2. 英→漢（Google 翻譯 ＋ Free Dictionary API 音標／真人發音／文法／例句）
+            if (dir === 'en2zh') {
+                const isSingleWord = /^[A-Za-z'-]+$/.test(raw.trim());
+                const [tr, fd] = await Promise.all([
+                    fetchOnlineTranslate(raw, 'en', 'zh-TW'),
+                    isSingleWord ? fetchFreeEnglishDict(raw.trim()) : Promise.resolve(null)
+                ]);
+                if (!tr && !fd) return [];
+                const posList = [];
+                if (fd && fd.meanings.length) fd.meanings.forEach(m => { if (m.pos) posList.push(m.pos); });
+                else if (tr && tr.dictGroups.length) tr.dictGroups.forEach(g => posList.push(g.pos));
+
+                const defParts = [];
+                if (tr && tr.translated) defParts.push(tr.translated);
+                if (tr && tr.dictGroups.length) {
+                    tr.dictGroups.slice(0, 3).forEach(g => {
+                        defParts.push(`〔${mapPosToZh(g.pos)}〕${g.terms.join('、')}`);
+                    });
+                }
+                const detailLines = fd ? fd.meanings.slice(0, 2).map(m => `[${m.pos}] ${m.defs[0] ? m.defs[0].def : ''}`).filter(Boolean) : [];
+
+                const rawExamples = [];
+                if (fd) {
+                    for (const m of fd.meanings) {
+                        for (const d of m.defs) {
+                            if (d.ex && rawExamples.length < 2) rawExamples.push(d.ex);
+                        }
+                    }
+                }
+                if (tr && tr.examples.length) {
+                    for (const ex of tr.examples) {
+                        if (rawExamples.length < 2 && !rawExamples.includes(ex)) rawExamples.push(ex);
+                    }
+                }
+                if (!rawExamples.length && isSingleWord) {
+                    rawExamples.push(`We often encounter the word "${raw.trim()}" in English reading.`);
+                }
+                const exPairs = await Promise.all(rawExamples.map(async (ex) => {
+                    const exTr = await fetchOnlineTranslate(ex, 'en', 'zh-TW');
+                    return { a: ex, b: exTr ? exTr.translated : '' };
+                }));
+
+                cards.push({
+                    dir: 'en2zh',
+                    w: (fd && fd.word) || raw.trim(),
+                    read: (fd && fd.phonetic) || (tr && tr.srcReading) || '',
+                    pos: posList.length ? mapPosToZh(posList[0]) : (isSingleWord ? '英文詞彙' : '英文句子'),
+                    def: defParts.join('\n') || (detailLines[0] || ''),
+                    detailDef: detailLines.join(' ／ '),
+                    gram: buildOnlineGrammarNote('en2zh', raw.trim(), posList, isSingleWord ? '' : '完整英文句翻譯，可點擊發音聆聽語調。'),
+                    examples: exPairs,
+                    syn: fd && fd.synonyms.length ? fd.synonyms.join(', ') : '',
+                    ant: fd && fd.antonyms.length ? fd.antonyms.join(', ') : '',
+                    speakText: raw.trim(),
+                    speakLang: 'en-US',
+                    audioUrl: (fd && fd.audioUrl) || '',
+                    isOnline: true,
+                    sourceLabel: '網路翻譯＋英文字典'
+                });
+                return cards;
+            }
+
+            // 3. 日→漢（Google 翻譯 ＋ 讀音／文法／雙語例句）
+            if (dir === 'ja2zh') {
+                const tr = await fetchOnlineTranslate(raw, 'ja', 'zh-TW');
+                if (!tr) return [];
+                const posList = tr.dictGroups.map(g => g.pos);
+                const defParts = [tr.translated];
+                tr.dictGroups.slice(0, 3).forEach(g => {
+                    defParts.push(`〔${mapPosToZh(g.pos)}〕${g.terms.join('、')}`);
+                });
+                const rawExamples = tr.examples.slice(0, 2);
+                if (!rawExamples.length && raw.length <= 16) {
+                    rawExamples.push(`この文章では「${raw}」という言葉が使われています。`);
+                }
+                const exPairs = await Promise.all(rawExamples.map(async (ex) => {
+                    const exTr = await fetchOnlineTranslate(ex, 'ja', 'zh-TW');
+                    return { a: ex, b: exTr ? exTr.translated : '' };
+                }));
+                cards.push({
+                    dir: 'ja2zh',
+                    w: raw.trim(),
+                    read: tr.srcReading || '',
+                    pos: posList.length ? mapPosToZh(posList[0]) : '日文詞彙',
+                    def: defParts.filter(Boolean).join('\n'),
+                    gram: buildOnlineGrammarNote('ja2zh', raw.trim(), posList),
+                    examples: exPairs,
+                    speakText: raw.trim(),
+                    speakLang: 'ja-JP',
+                    audioUrl: '',
+                    isOnline: true,
+                    sourceLabel: '網路日漢翻譯'
+                });
+                return cards;
+            }
+
+            // 4. 漢→英（Google 翻譯 ＋ Free Dictionary 反查英文音標、真人發音與例句）
+            if (dir === 'zh2en') {
+                const tr = await fetchOnlineTranslate(raw, 'zh-TW', 'en');
+                if (!tr || !tr.translated) return [];
+                const primaryEn = tr.translated.split(/[,;/]/)[0].trim();
+                const isSingleEn = /^[A-Za-z'-]+$/.test(primaryEn);
+                const fd = isSingleEn ? await fetchFreeEnglishDict(primaryEn) : null;
+                const posList = [];
+                if (fd && fd.meanings.length) fd.meanings.forEach(m => { if (m.pos) posList.push(m.pos); });
+                else if (tr.dictGroups.length) tr.dictGroups.forEach(g => posList.push(g.pos));
+
+                const defParts = [tr.translated];
+                tr.dictGroups.slice(0, 3).forEach(g => {
+                    defParts.push(`〔${mapPosToZh(g.pos)}〕${g.terms.join(', ')}`);
+                });
+                const rawExamples = [];
+                if (fd) {
+                    for (const m of fd.meanings) {
+                        for (const d of m.defs) {
+                            if (d.ex && rawExamples.length < 2) rawExamples.push(d.ex);
+                        }
+                    }
+                }
+                if (!rawExamples.length) {
+                    rawExamples.push(`"${tr.translated}" is commonly used to express "${raw.trim()}" in English.`);
+                }
+                const exPairs = await Promise.all(rawExamples.map(async (ex) => {
+                    const exTr = await fetchOnlineTranslate(ex, 'en', 'zh-TW');
+                    return { a: ex, b: exTr ? exTr.translated : '' };
+                }));
+                cards.push({
+                    dir: 'zh2en',
+                    w: raw.trim(),
+                    read: (fd && fd.phonetic) || '',
+                    pos: posList.length ? mapPosToZh(posList[0]) : '漢→英',
+                    def: defParts.filter(Boolean).join('\n'),
+                    gram: buildOnlineGrammarNote('zh2en', primaryEn, posList),
+                    examples: exPairs,
+                    syn: fd && fd.synonyms.length ? fd.synonyms.join(', ') : '',
+                    ant: fd && fd.antonyms.length ? fd.antonyms.join(', ') : '',
+                    speakText: primaryEn || tr.translated,
+                    speakLang: 'en-US',
+                    audioUrl: (fd && fd.audioUrl) || '',
+                    isOnline: true,
+                    sourceLabel: '網路漢英翻譯'
+                });
+                return cards;
+            }
+
+            // 5. 漢→日（Google 翻譯 ＋ 讀音／文法／雙語例句）
+            if (dir === 'zh2ja') {
+                const tr = await fetchOnlineTranslate(raw, 'zh-TW', 'ja');
+                if (!tr || !tr.translated) return [];
+                const posList = tr.dictGroups.map(g => g.pos);
+                const defParts = [tr.translated];
+                tr.dictGroups.slice(0, 3).forEach(g => {
+                    defParts.push(`〔${mapPosToZh(g.pos)}〕${g.terms.join('、')}`);
+                });
+                const primaryJa = tr.translated.split(/[、,;/／]/)[0].trim();
+                const exJa = primaryJa.length <= 18
+                    ? `日本語では「${primaryJa}」と表現します。`
+                    : tr.translated;
+                const exZh = primaryJa.length <= 18
+                    ? `在日文中，這可以表達為「${primaryJa}」。`
+                    : raw.trim();
+                cards.push({
+                    dir: 'zh2ja',
+                    w: raw.trim(),
+                    read: tr.reading || '',
+                    pos: posList.length ? mapPosToZh(posList[0]) : '漢→日',
+                    def: defParts.filter(Boolean).join('\n'),
+                    gram: buildOnlineGrammarNote('zh2ja', primaryJa, posList),
+                    examples: [{ a: exJa, b: exZh }],
+                    speakText: primaryJa || tr.translated,
+                    speakLang: 'ja-JP',
+                    audioUrl: '',
+                    isOnline: true,
+                    sourceLabel: '網路漢日翻譯'
+                });
+                return cards;
+            }
+            return cards;
+        }
+
+        async function searchOfflineDict() {
             const inp = document.getElementById('dict-query-input');
             const box = document.getElementById('dict-results-box');
             if (!inp || !box) return;
             const raw = inp.value.trim();
+            const mySeq = ++_dictSearchSeq;
             if (!raw) {
-                box.innerHTML = '<div style="color:var(--muted);font-size:13px;">請輸入英文、日文或中文單字查詢字義、文法與雙語例句。</div>';
+                const netTag = navigator.onLine ? '🌐 網路連線翻譯已就緒（含教育部萌典中文字典）' : '📴 目前為離線狀態（使用內建離線字典備援）';
+                box.innerHTML = `<div style="color:var(--muted);font-size:13px;">請輸入中文、英文或日文單字或句子，即可查詢單字、字義、文法、例句與發音。<br><span style="font-size:12px;opacity:0.85;">${netTag}</span></div>`;
                 return;
             }
 
@@ -4098,14 +4685,14 @@
                 else mode = 'mixed_auto';
             }
 
-            // 語種防呆：切換到不相容語種字典時，絕不回傳亂查的無關詞條，改提供一鍵切換建議
+            // 語種防呆提示
             if (mode === 'en2zh' && !hasEn) {
                 box.innerHTML = `<div class="dict-card">
                     <div class="dict-headword">語種提示：「${escapeHtml(raw)}」不含英文單字</div>
-                    <div style="font-size:13px;color:var(--muted);">您目前切換在「🇬🇧 英→漢」字典，請點下方按鈕切換至對應字典查詢：</div>
+                    <div style="font-size:13px;color:var(--muted);">您目前切換在「🇬🇧 英→漢」字典，請切換至對應字典查詢：</div>
                     <div class="chip-group">
+                        ${hasKanji ? `<button type="button" class="btn btn-primary" onclick="setDictMode('zh2zh')">切換為 🇹🇼 中文字典</button><button type="button" class="btn btn-soft" onclick="setDictMode('zh2en')">漢→英</button><button type="button" class="btn btn-soft" onclick="setDictMode('zh2ja')">漢→日</button>` : ''}
                         ${hasKana ? `<button type="button" class="btn btn-primary" onclick="setDictMode('ja2zh')">切換為 🇯🇵 日→漢</button>` : ''}
-                        ${hasKanji ? `<button type="button" class="btn btn-primary" onclick="setDictMode('zh2en')">切換為 漢→英</button><button type="button" class="btn btn-soft" onclick="setDictMode('zh2ja')">切換為 漢→日</button>` : ''}
                         <button type="button" class="btn" onclick="setDictMode('auto')">自動偵測</button>
                     </div>
                 </div>`;
@@ -4122,10 +4709,10 @@
                 </div>`;
                 return;
             }
-            if ((mode === 'zh2en' || mode === 'zh2ja') && !hasKanji) {
+            if ((mode === 'zh2zh' || mode === 'zh2en' || mode === 'zh2ja') && !hasKanji) {
                 box.innerHTML = `<div class="dict-card">
                     <div class="dict-headword">語種提示：「${escapeHtml(raw)}」不含中文字詞</div>
-                    <div style="font-size:13px;color:var(--muted);">您目前切換在中文反查字典，請改用對應外語字典：</div>
+                    <div style="font-size:13px;color:var(--muted);">請切換至對應的外語字典查詢：</div>
                     <div class="chip-group">
                         ${hasEn ? `<button type="button" class="btn btn-primary" onclick="setDictMode('en2zh')">切換為 🇬🇧 英→漢</button>` : ''}
                         ${hasKana ? `<button type="button" class="btn btn-primary" onclick="setDictMode('ja2zh')">切換為 🇯🇵 日→漢</button>` : ''}
@@ -4135,151 +4722,131 @@
                 return;
             }
 
-            const pool = getUnifiedDictPool();
-            const scored = [];
-            const dedup = new Set();
-            const pushMatch = (entry, score) => {
-                const k = `${entry.dir}|${String(entry.w || '').toLowerCase()}|${entry.def}`;
-                if (dedup.has(k)) return;
-                dedup.add(k);
-                scored.push({ entry, score });
-            };
-
-            const idx = _dictIndexCache;
-            const matchEnglish = () => {
-                const tokens = (raw.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || []).filter(Boolean);
-                const fullClean = tokens.join(' ');
-                if (fullClean && idx.enExact.has(fullClean)) {
-                    idx.enExact.get(fullClean).forEach(e => pushMatch(e, 100));
-                }
-                for (const tok of tokens) {
-                    for (const st of stemEnglishWord(tok)) {
-                        if (idx.enExact.has(st)) idx.enExact.get(st).forEach(e => pushMatch(e, 90));
-                    }
-                }
-                if (tokens.length === 1 && tokens[0].length >= 2 && scored.length < 12) {
-                    const tok = tokens[0];
-                    for (let i = 0; i < idx.enList.length && scored.length < 24; i++) {
-                        const e = idx.enList[i];
-                        const ew = String(e.w || '').toLowerCase();
-                        if (ew.startsWith(tok)) pushMatch(e, 62 - Math.min(15, ew.length - tok.length));
-                        else if (tok.length >= 3 && ew.includes(tok)) pushMatch(e, 42);
-                    }
-                }
-            };
-
-            const matchJapanese = (exactOnly = false) => {
-                const clean = raw.replace(/[\s「」『』、。，！？；：.,!?;:]/g, '');
-                if (!clean) return;
-                const hiraClean = toHiragana(clean);
-                if (idx.jaExact.has(clean)) idx.jaExact.get(clean).forEach(e => pushMatch(e, 100));
-                if (idx.jaRead.has(hiraClean)) idx.jaRead.get(hiraClean).forEach(e => pushMatch(e, 100));
-                for (const s of stemJapaneseWord(clean)) {
-                    if (idx.jaExact.has(s)) idx.jaExact.get(s).forEach(e => pushMatch(e, 92));
-                    const hs = toHiragana(s);
-                    if (idx.jaRead.has(hs)) idx.jaRead.get(hs).forEach(e => pushMatch(e, 92));
-                }
-                if (!exactOnly && scored.length < 12) {
-                    for (let i = 0; i < idx.jaList.length && scored.length < 24; i++) {
-                        const e = idx.jaList[i];
-                        const ew = String(e.w || '');
-                        const er = toHiragana(e.read || '');
-                        if (clean.length >= 2) {
-                            if (ew.length >= 2 && clean.includes(ew)) pushMatch(e, 76 + ew.length);
-                            else if (er && er.length >= 2 && hiraClean.includes(er)) pushMatch(e, 72 + er.length);
-                            else if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) pushMatch(e, 56);
-                        } else if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) {
-                            pushMatch(e, 52);
-                        }
-                    }
-                }
-            };
-
-            const matchChinese = (targetDirs) => {
-                const clean = raw.replace(/[\s「」『』、。，！？；：.,!?;:]/g, '');
-                if (!clean) return;
-                const tradQ = convertZhForce(clean, 's2t');
-                const simpQ = convertZhForce(clean, 't2s');
-                for (const dir of targetDirs) {
-                    const exactMap = dir === 'zh2en' ? idx.zh2enExact : idx.zh2jaExact;
-                    const list = dir === 'zh2en' ? idx.zh2enList : idx.zh2jaList;
-                    if (exactMap.has(clean)) exactMap.get(clean).forEach(e => pushMatch(e, 100));
-                    if (exactMap.has(tradQ)) exactMap.get(tradQ).forEach(e => pushMatch(e, 100));
-                    if (exactMap.has(simpQ)) exactMap.get(simpQ).forEach(e => pushMatch(e, 100));
-
-                    if (scored.length < 12) {
-                        for (let i = 0; i < list.length && scored.length < 24; i++) {
-                            const e = list[i];
-                            const ew = String(e.w || '');
-                            const ewTrad = convertZhForce(ew, 's2t');
-                            if (clean.length >= 2 && ew.length >= 2 && (clean.includes(ew) || tradQ.includes(ewTrad) || simpQ.includes(ew))) {
-                                pushMatch(e, 82 + ew.length);
-                            } else if (ew.startsWith(clean) || ewTrad.startsWith(tradQ)) {
-                                pushMatch(e, 60 - Math.min(10, ew.length));
-                            } else if (clean.length === 1 && (ew.includes(clean) || ewTrad.includes(tradQ))) {
-                                pushMatch(e, 46);
-                            }
-                        }
-                    }
-                    // 若查詢整句中文且尚無長詞命中，退回比對句中收錄的核心單字
-                    if (scored.length === 0 && clean.length >= 2) {
-                        const chars = [...new Set(Array.from(tradQ).filter(c => /[\u4e00-\u9fff]/.test(c)))];
-                        for (const ch of chars) {
-                            if (exactMap.has(ch)) exactMap.get(ch).forEach(e => pushMatch(e, 36));
-                        }
-                    }
-                }
-            };
-
-            if (mode === 'en2zh') {
-                matchEnglish();
-            } else if (mode === 'ja2zh') {
-                matchJapanese(false);
-            } else if (mode === 'zh2en' || mode === 'zh2ja') {
-                matchChinese([mode]);
-            } else if (mode === 'zh_auto') {
-                matchChinese(['zh2en', 'zh2ja']);
-                matchJapanese(true); // 純漢字日文（如 図書館、仮眠、探偵）也能在自動偵測中命中日→漢
-            } else {
-                if (hasEn) matchEnglish();
-                if (hasKanji) matchChinese(['zh2en', 'zh2ja']);
-                if (hasKana || hasKanji) matchJapanese(true);
-            }
-
-            scored.sort((a, b) => b.score - a.score);
-            const matches = scored.map(s => s.entry);
-
             const modeLabel = {
-                auto: '自動偵測', en2zh: '🇬🇧 英→漢', ja2zh: '🇯🇵 日→漢',
+                auto: '自動偵測', zh2zh: '🇹🇼 中文字典', en2zh: '🇬🇧 英→漢', ja2zh: '🇯🇵 日→漢',
                 zh2en: '🇹🇼→🇬🇧 漢英', zh2ja: '🇹🇼→🇯🇵 漢日'
             }[currentDictMode] || '自動偵測';
 
-            if (!matches.length) {
+            // 決定本次要線上查詢的方向清單
+            let targetOnlineDirs = [];
+            if (mode === 'zh2zh' || mode === 'en2zh' || mode === 'ja2zh' || mode === 'zh2en' || mode === 'zh2ja') {
+                targetOnlineDirs = [mode];
+            } else if (mode === 'zh_auto') {
+                targetOnlineDirs = ['zh2zh', 'zh2en', 'zh2ja'];
+            } else {
+                if (hasEn) targetOnlineDirs.push('en2zh');
+                if (hasKanji) targetOnlineDirs.push('zh2zh', 'zh2en');
+                if (hasKana) targetOnlineDirs.push('ja2zh');
+            }
+
+            let onlineCards = [];
+            if (navigator.onLine) {
+                box.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:6px 2px;">🌐 正在連線查詢「<strong>${escapeHtml(raw)}</strong>」（${modeLabel}）...</div>`;
+                const resList = await Promise.all(targetOnlineDirs.map(d => queryOnlineDictByDir(d, raw)));
+                if (mySeq !== _dictSearchSeq) return;
+                onlineCards = resList.flat().filter(Boolean);
+            }
+
+            // 同時比對內建／自訂離線詞庫（提供離線備援與精選教學文法例句）
+            const pool = getUnifiedDictPool();
+            const idx = _dictIndexCache;
+            const offlineScored = [];
+            const offlineDedup = new Set();
+            const pushOffline = (entry, score) => {
+                const k = `${entry.dir}|${String(entry.w || '').toLowerCase()}|${entry.def}`;
+                if (offlineDedup.has(k)) return;
+                offlineDedup.add(k);
+                offlineScored.push({ entry, score });
+            };
+
+            const enTokens = (raw.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || []).filter(Boolean);
+            const cleanCjk = raw.replace(/[\s「」『』、。，！？；：.,!?;:]/g, '');
+            const hiraClean = toHiragana(cleanCjk);
+            const tradQ = cleanCjk ? convertZhForce(cleanCjk, 's2t') : '';
+            const simpQ = cleanCjk ? convertZhForce(cleanCjk, 't2s') : '';
+
+            if (targetOnlineDirs.includes('en2zh')) {
+                const fullClean = enTokens.join(' ');
+                if (fullClean && idx.enExact.has(fullClean)) idx.enExact.get(fullClean).forEach(e => pushOffline(e, 100));
+                for (const tok of enTokens) {
+                    for (const st of stemEnglishWord(tok)) {
+                        if (idx.enExact.has(st)) idx.enExact.get(st).forEach(e => pushOffline(e, 90));
+                    }
+                }
+            }
+            if (targetOnlineDirs.includes('ja2zh') && cleanCjk) {
+                if (idx.jaExact.has(cleanCjk)) idx.jaExact.get(cleanCjk).forEach(e => pushOffline(e, 100));
+                if (idx.jaRead.has(hiraClean)) idx.jaRead.get(hiraClean).forEach(e => pushOffline(e, 100));
+                for (const s of stemJapaneseWord(cleanCjk)) {
+                    if (idx.jaExact.has(s)) idx.jaExact.get(s).forEach(e => pushOffline(e, 90));
+                }
+            }
+            for (const cdir of ['zh2en', 'zh2ja']) {
+                if (!targetOnlineDirs.includes(cdir) || !cleanCjk) continue;
+                const exactMap = cdir === 'zh2en' ? idx.zh2enExact : idx.zh2jaExact;
+                if (exactMap.has(cleanCjk)) exactMap.get(cleanCjk).forEach(e => pushOffline(e, 100));
+                if (exactMap.has(tradQ)) exactMap.get(tradQ).forEach(e => pushOffline(e, 100));
+                if (exactMap.has(simpQ)) exactMap.get(simpQ).forEach(e => pushOffline(e, 100));
+            }
+            offlineScored.sort((a, b) => b.score - a.score);
+
+            // 合併結果：線上查詢結果優先，若無網路或線上查無資料則自動以離線詞庫補齊
+            const finalCards = [...onlineCards];
+            const coveredDirs = new Set(onlineCards.map(c => c.dir));
+            for (const s of offlineScored) {
+                const m = s.entry;
+                if (onlineCards.length > 0 && coveredDirs.has(m.dir) && finalCards.length >= 6) continue;
+                const examples = [];
+                if (m.ex1) examples.push({ a: m.ex1, b: m.ex2 || '' });
+                const speakText = (m.dir === 'zh2en' || m.dir === 'zh2ja') ? m.def.split(/[（(/／;；]/)[0].trim() : m.w;
+                const speakLang = (m.dir === 'en2zh' || m.dir === 'zh2en') ? 'en-US' : (m.dir === 'zh2zh' ? 'zh-TW' : 'ja-JP');
+                finalCards.push({
+                    dir: m.dir, w: m.w, read: m.read || '', pos: m.pos || '',
+                    def: m.def, detailDef: m.detailDef || '', gram: m.gram || '',
+                    examples, syn: m.syn || '', ant: m.ant || '', vari: m.vari || '',
+                    speakText, speakLang, audioUrl: '', isOnline: false, sourceLabel: '離線精選'
+                });
+            }
+
+            if (!finalCards.length) {
                 box.innerHTML = `<div class="dict-card">
                     <div class="dict-headword">「${escapeHtml(raw)}」（${modeLabel}）</div>
-                    <div style="font-size:13px;color:var(--muted);">離線內建詞庫目前尚未收錄此詞彙。您可嘗試縮短選取為單一詞彙、切換不同字典分頁，或點擊右上角「＋ 匯入擴充詞庫」匯入自訂 JSON / TSV 字典檔！</div>
+                    <div style="font-size:13px;color:var(--muted);">${navigator.onLine ? '查無符合的詞條，請嘗試縮短為單一詞彙或切換其他字典分頁。' : '目前處於離線狀態且內建詞庫未收錄此詞，連上網路即可使用完整雲端翻譯與教育部萌典！'}</div>
                 </div>`;
                 return;
             }
 
-            const statusBar = `<div style="font-size:12px;color:var(--muted);padding:0 2px;">🔍 查詢「<strong>${escapeHtml(raw)}</strong>」｜${modeLabel}｜找到 <strong>${matches.length}</strong> 筆（離線總詞庫 ${pool.length.toLocaleString()} 筆）</div>`;
+            const netStatus = onlineCards.length > 0 ? '🌐 網路即時查詢' : '📴 離線字典備援';
+            const statusBar = `<div style="font-size:12px;color:var(--muted);padding:0 2px;">${netStatus}｜查詢「<strong>${escapeHtml(raw)}</strong>」｜${modeLabel}｜共 <strong>${finalCards.length}</strong> 筆</div>`;
 
-            box.innerHTML = statusBar + matches.slice(0, 12).map(m => {
-                const dirBadge = { en2zh: '🇬🇧 英→漢', ja2zh: '🇯🇵 日→漢', zh2en: '🇹🇼→🇬🇧 漢英', zh2ja: '🇹🇼→🇯🇵 漢日' }[m.dir] || '';
-                const speakText = (m.dir === 'zh2en' || m.dir === 'zh2ja') ? m.def.split(/[（(/／]/)[0].trim() : m.w;
-                const speakLang = (m.dir === 'en2zh' || m.dir === 'zh2en') ? 'en-US' : 'ja-JP';
+            const dirBadges = {
+                zh2zh: '🇹🇼 中文字典', en2zh: '🇬🇧 英→漢', ja2zh: '🇯🇵 日→漢',
+                zh2en: '🇹🇼→🇬🇧 漢英', zh2ja: '🇹🇼→🇯🇵 漢日'
+            };
+
+            box.innerHTML = statusBar + finalCards.slice(0, 10).map(m => {
+                const dirBadge = dirBadges[m.dir] || '';
+                const srcBadge = m.sourceLabel ? `<span class="dict-pos" style="margin-left:4px;opacity:0.82;">${escapeHtml(m.sourceLabel)}</span>` : '';
+                const relLines = [
+                    m.syn ? `<strong>相似詞：</strong>${escapeHtml(m.syn)}` : '',
+                    m.ant ? `<strong>相反詞：</strong>${escapeHtml(m.ant)}` : '',
+                    m.vari ? `<strong>詞形變化：</strong>${escapeHtml(m.vari)}` : ''
+                ].filter(Boolean).join('<br>');
+                const formattedDef = escapeHtml(m.def || '').replace(/\n/g, '<br>');
                 return `<div class="dict-card">
                     <div class="dict-word-head">
                         <div>
-                            <span class="dict-pos">${dirBadge}</span>
+                            <span class="dict-pos">${dirBadge}</span>${srcBadge}
                             <span class="dict-headword" style="margin-left:6px;">${escapeHtml(m.w)}</span>
                             ${m.read ? `<span style="font-size:12px;color:var(--muted);margin-left:5px;">${escapeHtml(m.read)}</span>` : ''}
                         </div>
-                        <button type="button" class="btn btn-soft" style="padding:4px 9px;font-size:12px;" data-text="${escapeHtml(speakText)}" data-lang="${speakLang}" onclick="speakDictText(this.dataset.text,this.dataset.lang)">🔊 發音</button>
+                        <button type="button" class="btn btn-soft" style="padding:4px 9px;font-size:12px;" data-text="${escapeHtml(m.speakText || m.w)}" data-lang="${escapeHtml(m.speakLang || 'zh-TW')}" data-audio="${escapeHtml(m.audioUrl || '')}" onclick="speakDictText(this.dataset.text,this.dataset.lang,this.dataset.audio)">🔊 發音</button>
                     </div>
-                    <div style="font-size:14.5px;font-weight:700;color:var(--text-main);">【${escapeHtml(m.pos)}】${escapeHtml(m.def)}</div>
+                    <div style="font-size:14.5px;font-weight:700;color:var(--text-main);line-height:1.55;">${m.pos ? `【${escapeHtml(m.pos)}】` : ''}${formattedDef}</div>
+                    ${m.detailDef ? `<div class="dict-box-sub"><strong>📝 英文原義參考：</strong>${escapeHtml(m.detailDef)}</div>` : ''}
                     ${m.gram ? `<div class="dict-box-sub"><strong>📘 文法與用法：</strong>${escapeHtml(m.gram)}</div>` : ''}
-                    ${m.ex1 ? `<div class="dict-box-sub"><strong>💬 雙語例句：</strong><br>${escapeHtml(m.ex1)}<br><span style="color:var(--muted);">${escapeHtml(m.ex2 || '')}</span></div>` : ''}
+                    ${m.examples && m.examples.length ? `<div class="dict-box-sub"><strong>💬 例句：</strong>${m.examples.map((ex, i) => `<div style="margin-top:${i ? 5 : 2}px;">${escapeHtml(ex.a)}${ex.b ? `<br><span style="color:var(--muted);">${escapeHtml(ex.b)}</span>` : ''}</div>`).join('')}</div>` : ''}
+                    ${relLines ? `<div class="dict-box-sub">${relLines}</div>` : ''}
                 </div>`;
             }).join('');
         }
