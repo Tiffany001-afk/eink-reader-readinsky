@@ -1496,6 +1496,7 @@
         let currentSelectionText = '';
         let currentDictMode = 'auto';
         let customDictEntries = [];
+        let externalDictEntries = [];
 
         // 朗讀狀態
         let ttsSpeaking = false, ttsPaused = false, ttsQueue = [], ttsQueueIdx = 0;
@@ -3816,8 +3817,62 @@
         ];
 
         let _unifiedDictPoolCache = null;
+        let _dictIndexCache = null;
         let _dictSearchTimer = null;
-        function invalidateDictCache() { _unifiedDictPoolCache = null; }
+        function invalidateDictCache() {
+            _unifiedDictPoolCache = null;
+            _dictIndexCache = null;
+        }
+
+        function parseDictTsvText(text, defaultDir = null) {
+            const out = [];
+            if (!text) return out;
+            const lines = text.split(/\r?\n/);
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line || line.startsWith('#')) continue;
+                const cols = line.split('\t');
+                const w = (cols[0] || '').trim();
+                const def = (cols[1] || '').trim();
+                if (!w || !def) continue;
+                const read = (cols[2] || '').trim();
+                const pos = (cols[3] || '詞彙').trim();
+                const gram = (cols[4] || '').trim();
+                const ex1 = (cols[5] || '').trim();
+                const ex2 = (cols[6] || '').trim();
+                const dir = defaultDir || (/[\u3040-\u30ff]/.test(w) ? 'ja2zh' : /^[A-Za-z]/.test(w) ? 'en2zh' : 'zh2en');
+                out.push({ dir, w, def, read, pos, gram, ex1, ex2 });
+            }
+            return out;
+        }
+
+        async function loadExternalGitHubDicts() {
+            if (window.location.protocol === 'file:') return;
+            const files = [
+                { url: './dicts/en2zh.tsv', dir: 'en2zh' },
+                { url: './dicts/ja2zh.tsv', dir: 'ja2zh' }
+            ];
+            const loaded = [];
+            await Promise.all(files.map(async (f) => {
+                try {
+                    const res = await fetch(f.url);
+                    if (!res.ok) return;
+                    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+                    if (ctype.includes('text/html')) return;
+                    const txt = await res.text();
+                    const parsed = parseDictTsvText(txt, f.dir);
+                    if (parsed.length) loaded.push(...parsed);
+                } catch (e) {}
+            }));
+            if (loaded.length) {
+                externalDictEntries = loaded;
+                invalidateDictCache();
+                const dictModal = document.getElementById('dict-modal');
+                if (dictModal && !dictModal.classList.contains('hidden')) {
+                    searchOfflineDict();
+                }
+            }
+        }
 
         function scheduleOfflineDictSearch() {
             clearTimeout(_dictSearchTimer);
@@ -3848,7 +3903,7 @@
 
         function getUnifiedDictPool() {
             if (_unifiedDictPoolCache) return _unifiedDictPoolCache;
-            const expanded = [...customDictEntries, ...BUILTIN_DICT];
+            const expanded = [...customDictEntries, ...externalDictEntries, ...BUILTIN_DICT];
 
             for (const [w, pos, def] of COMPACT_EN_LEXICON) {
                 const auto = buildAutoGrammarAndExample('en2zh', w, pos, def, '');
@@ -3882,6 +3937,47 @@
                 }
             }
             _unifiedDictPoolCache = [...expanded, ...reverseEntries];
+            // 建立 O(1) Hash Map 索引，支援數萬筆以上離線詞庫毫秒級秒查
+            const idx = {
+                enExact: new Map(),
+                jaExact: new Map(),
+                jaRead: new Map(),
+                zh2enExact: new Map(),
+                zh2jaExact: new Map(),
+                enList: [],
+                jaList: [],
+                zh2enList: [],
+                zh2jaList: []
+            };
+            const addMap = (map, k, item) => {
+                if (!k) return;
+                let arr = map.get(k);
+                if (!arr) { arr = []; map.set(k, arr); }
+                arr.push(item);
+            };
+            for (const item of _unifiedDictPoolCache) {
+                const w = String(item.w || '');
+                if (!w) continue;
+                if (item.dir === 'en2zh') {
+                    idx.enList.push(item);
+                    addMap(idx.enExact, w.toLowerCase(), item);
+                } else if (item.dir === 'ja2zh') {
+                    idx.jaList.push(item);
+                    addMap(idx.jaExact, w, item);
+                    if (item.read) addMap(idx.jaRead, toHiragana(item.read), item);
+                } else if (item.dir === 'zh2en') {
+                    idx.zh2enList.push(item);
+                    addMap(idx.zh2enExact, w, item);
+                    const trad = convertZhForce(w, 's2t');
+                    if (trad !== w) addMap(idx.zh2enExact, trad, item);
+                } else if (item.dir === 'zh2ja') {
+                    idx.zh2jaList.push(item);
+                    addMap(idx.zh2jaExact, w, item);
+                    const trad = convertZhForce(w, 's2t');
+                    if (trad !== w) addMap(idx.zh2jaExact, trad, item);
+                }
+            }
+            _dictIndexCache = idx;
             return _unifiedDictPoolCache;
         }
 
@@ -4036,42 +4132,52 @@
                 scored.push({ entry, score });
             };
 
+            const idx = _dictIndexCache;
             const matchEnglish = () => {
                 const tokens = (raw.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g) || []).filter(Boolean);
                 const fullClean = tokens.join(' ');
-                const enEntries = pool.filter(e => e.dir === 'en2zh');
-                for (const e of enEntries) {
-                    const ew = String(e.w || '').toLowerCase();
-                    if (!ew) continue;
-                    if (ew === fullClean) { pushMatch(e, 100); continue; }
-                    let best = 0;
-                    for (const tok of tokens) {
-                        const stems = stemEnglishWord(tok);
-                        if (stems.includes(ew)) best = Math.max(best, 90);
-                        else if (tokens.length === 1 && tok.length >= 2 && ew.startsWith(tok)) best = Math.max(best, 62 - (ew.length - tok.length));
-                        else if (tokens.length === 1 && tok.length >= 3 && ew.includes(tok)) best = Math.max(best, 42);
+                if (fullClean && idx.enExact.has(fullClean)) {
+                    idx.enExact.get(fullClean).forEach(e => pushMatch(e, 100));
+                }
+                for (const tok of tokens) {
+                    for (const st of stemEnglishWord(tok)) {
+                        if (idx.enExact.has(st)) idx.enExact.get(st).forEach(e => pushMatch(e, 90));
                     }
-                    if (best > 0) pushMatch(e, best);
+                }
+                if (tokens.length === 1 && tokens[0].length >= 2 && scored.length < 12) {
+                    const tok = tokens[0];
+                    for (let i = 0; i < idx.enList.length && scored.length < 24; i++) {
+                        const e = idx.enList[i];
+                        const ew = String(e.w || '').toLowerCase();
+                        if (ew.startsWith(tok)) pushMatch(e, 62 - Math.min(15, ew.length - tok.length));
+                        else if (tok.length >= 3 && ew.includes(tok)) pushMatch(e, 42);
+                    }
                 }
             };
 
             const matchJapanese = (exactOnly = false) => {
                 const clean = raw.replace(/[\s「」『』、。，！？；：.,!?;:]/g, '');
+                if (!clean) return;
                 const hiraClean = toHiragana(clean);
-                const stems = stemJapaneseWord(clean);
-                const jaEntries = pool.filter(e => e.dir === 'ja2zh');
-                for (const e of jaEntries) {
-                    const ew = String(e.w || '');
-                    const er = toHiragana(e.read || '');
-                    if (!ew) continue;
-                    if (ew === clean || (er && er === hiraClean)) { pushMatch(e, 100); continue; }
-                    if (stems.some(s => s === ew || (er && toHiragana(s) === er))) { pushMatch(e, 92); continue; }
-                    if (!exactOnly && clean.length >= 2) {
-                        if (ew.length >= 2 && clean.includes(ew)) { pushMatch(e, 76 + ew.length); continue; }
-                        if (er && er.length >= 2 && hiraClean.includes(er)) { pushMatch(e, 72 + er.length); continue; }
-                        if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) { pushMatch(e, 56); continue; }
-                    } else if (!exactOnly && clean.length === 1) {
-                        if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) { pushMatch(e, 52); continue; }
+                if (idx.jaExact.has(clean)) idx.jaExact.get(clean).forEach(e => pushMatch(e, 100));
+                if (idx.jaRead.has(hiraClean)) idx.jaRead.get(hiraClean).forEach(e => pushMatch(e, 100));
+                for (const s of stemJapaneseWord(clean)) {
+                    if (idx.jaExact.has(s)) idx.jaExact.get(s).forEach(e => pushMatch(e, 92));
+                    const hs = toHiragana(s);
+                    if (idx.jaRead.has(hs)) idx.jaRead.get(hs).forEach(e => pushMatch(e, 92));
+                }
+                if (!exactOnly && scored.length < 12) {
+                    for (let i = 0; i < idx.jaList.length && scored.length < 24; i++) {
+                        const e = idx.jaList[i];
+                        const ew = String(e.w || '');
+                        const er = toHiragana(e.read || '');
+                        if (clean.length >= 2) {
+                            if (ew.length >= 2 && clean.includes(ew)) pushMatch(e, 76 + ew.length);
+                            else if (er && er.length >= 2 && hiraClean.includes(er)) pushMatch(e, 72 + er.length);
+                            else if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) pushMatch(e, 56);
+                        } else if (ew.startsWith(clean) || (er && er.startsWith(hiraClean))) {
+                            pushMatch(e, 52);
+                        }
                     }
                 }
             };
@@ -4081,30 +4187,32 @@
                 if (!clean) return;
                 const tradQ = convertZhForce(clean, 's2t');
                 const simpQ = convertZhForce(clean, 't2s');
-                const zhEntries = pool.filter(e => targetDirs.includes(e.dir));
+                for (const dir of targetDirs) {
+                    const exactMap = dir === 'zh2en' ? idx.zh2enExact : idx.zh2jaExact;
+                    const list = dir === 'zh2en' ? idx.zh2enList : idx.zh2jaList;
+                    if (exactMap.has(clean)) exactMap.get(clean).forEach(e => pushMatch(e, 100));
+                    if (exactMap.has(tradQ)) exactMap.get(tradQ).forEach(e => pushMatch(e, 100));
+                    if (exactMap.has(simpQ)) exactMap.get(simpQ).forEach(e => pushMatch(e, 100));
 
-                for (const e of zhEntries) {
-                    const ew = String(e.w || '');
-                    if (!ew) continue;
-                    const ewTrad = convertZhForce(ew, 's2t');
-                    if (ew === clean || ew === tradQ || ew === simpQ || ewTrad === tradQ) {
-                        pushMatch(e, 100);
-                    } else if (clean.length >= 2 && ew.length >= 2 && (clean.includes(ew) || tradQ.includes(ewTrad) || simpQ.includes(ew))) {
-                        pushMatch(e, 82 + ew.length);
-                    } else if (ew.startsWith(clean) || ewTrad.startsWith(tradQ)) {
-                        pushMatch(e, 60 - Math.min(10, ew.length));
-                    } else if (clean.length === 1 && (ew.includes(clean) || ewTrad.includes(tradQ))) {
-                        pushMatch(e, 46);
+                    if (scored.length < 12) {
+                        for (let i = 0; i < list.length && scored.length < 24; i++) {
+                            const e = list[i];
+                            const ew = String(e.w || '');
+                            const ewTrad = convertZhForce(ew, 's2t');
+                            if (clean.length >= 2 && ew.length >= 2 && (clean.includes(ew) || tradQ.includes(ewTrad) || simpQ.includes(ew))) {
+                                pushMatch(e, 82 + ew.length);
+                            } else if (ew.startsWith(clean) || ewTrad.startsWith(tradQ)) {
+                                pushMatch(e, 60 - Math.min(10, ew.length));
+                            } else if (clean.length === 1 && (ew.includes(clean) || ewTrad.includes(tradQ))) {
+                                pushMatch(e, 46);
+                            }
+                        }
                     }
-                }
-
-                // 若查詢整句中文且尚無長詞命中，退回比對句中收錄的核心單字
-                if (scored.length === 0 && clean.length >= 2) {
-                    const chars = [...new Set(Array.from(tradQ).filter(c => /[\u4e00-\u9fff]/.test(c)))];
-                    for (const ch of chars) {
-                        for (const e of zhEntries) {
-                            const ewTrad = convertZhForce(String(e.w || ''), 's2t');
-                            if (ewTrad === ch) pushMatch(e, 36);
+                    // 若查詢整句中文且尚無長詞命中，退回比對句中收錄的核心單字
+                    if (scored.length === 0 && clean.length >= 2) {
+                        const chars = [...new Set(Array.from(tradQ).filter(c => /[\u4e00-\u9fff]/.test(c)))];
+                        for (const ch of chars) {
+                            if (exactMap.has(ch)) exactMap.get(ch).forEach(e => pushMatch(e, 36));
                         }
                     }
                 }
@@ -4141,7 +4249,7 @@
                 return;
             }
 
-            const statusBar = `<div style="font-size:12px;color:var(--muted);padding:0 2px;">🔍 查詢「<strong>${escapeHtml(raw)}</strong>」｜${modeLabel}｜共找到 <strong>${matches.length}</strong> 筆（顯示前 ${Math.min(12, matches.length)} 筆）</div>`;
+            const statusBar = `<div style="font-size:12px;color:var(--muted);padding:0 2px;">🔍 查詢「<strong>${escapeHtml(raw)}</strong>」｜${modeLabel}｜找到 <strong>${matches.length}</strong> 筆（離線總詞庫 ${pool.length.toLocaleString()} 筆）</div>`;
 
             box.innerHTML = statusBar + matches.slice(0, 12).map(m => {
                 const dirBadge = { en2zh: '🇬🇧 英→漢', ja2zh: '🇯🇵 日→漢', zh2en: '🇹🇼→🇬🇧 漢英', zh2ja: '🇹🇼→🇯🇵 漢日' }[m.dir] || '';
@@ -4714,6 +4822,7 @@
 
             await initIndexedDB();
             await loadSavedCustomFontsAndDicts();
+            loadExternalGitHubDicts();
 
             applyVisualSettings();
             syncReaderSettingChips();
