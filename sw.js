@@ -1,9 +1,10 @@
-const CACHE_NAME = 'eink-reader-offline-v57';
+const CACHE_NAME = 'eink-reader-offline-v58';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './LOGO.png',
   './libs/jszip.min.js',
   './libs/epub.min.js'
 ];

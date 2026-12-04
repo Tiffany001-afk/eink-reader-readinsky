@@ -1,15 +1,15 @@
 {
   "name": "E-Ink 專屬電子書閱讀器",
   "short_name": "E-Ink閱讀器",
-  "description": "專為黑白電子紙打造的高對比、零動畫離線電子書閱讀器",
+  "description": "專為黑白電子紙與行動裝置打造的高對比護眼電子書閱讀器",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#F8F7FB",
-  "theme_color": "#EFEBF5",
+  "background_color": "#F7F3EC",
+  "theme_color": "#F7F3EC",
   "orientation": "any",
   "icons": [
     {
-      "src": "./bookmark_2.png",
+      "src": "./LOGO.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
