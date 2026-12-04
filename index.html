@@ -3837,10 +3837,21 @@
                 if (!w || !def) continue;
                 const read = (cols[2] || '').trim();
                 const pos = (cols[3] || '詞彙').trim();
-                const gram = (cols[4] || '').trim();
-                const ex1 = (cols[5] || '').trim();
-                const ex2 = (cols[6] || '').trim();
-                const dir = defaultDir || (/[\u3040-\u30ff]/.test(w) ? 'ja2zh' : /^[A-Za-z]/.test(w) ? 'en2zh' : 'zh2en');
+                let gram = (cols[4] || '').trim();
+                let ex1 = (cols[5] || '').trim();
+                let ex2 = (cols[6] || '').trim();
+                let dir = defaultDir;
+                if (!dir) {
+                    if (/[\u3040-\u30ff]/.test(w)) dir = 'ja2zh';
+                    else if (/^[A-Za-z]/.test(w)) dir = 'en2zh';
+                    else if (/[\u3040-\u30ff]/.test(def) || /[\u3040-\u30ff]/.test(read)) dir = 'zh2ja';
+                    else dir = 'zh2en';
+                }
+                if (!gram || !ex1) {
+                    const auto = buildAutoGrammarAndExample(dir, w, pos, def, read);
+                    if (!gram) gram = auto.gram;
+                    if (!ex1) { ex1 = auto.ex1; ex2 = auto.ex2; }
+                }
                 out.push({ dir, w, def, read, pos, gram, ex1, ex2 });
             }
             return out;
@@ -3850,7 +3861,9 @@
             if (window.location.protocol === 'file:') return;
             const files = [
                 { url: './dicts/en2zh.tsv', dir: 'en2zh' },
-                { url: './dicts/ja2zh.tsv', dir: 'ja2zh' }
+                { url: './dicts/ja2zh.tsv', dir: 'ja2zh' },
+                { url: './dicts/zh2en.tsv', dir: 'zh2en' },
+                { url: './dicts/zh2ja.tsv', dir: 'zh2ja' }
             ];
             const loaded = [];
             await Promise.all(files.map(async (f) => {
@@ -4909,12 +4922,12 @@
                     const parsed = JSON.parse(text);
                     if (Array.isArray(parsed)) entries = parsed;
                 } catch (err) {
-                    entries = text.split(/\r?\n/).map(line => {
-                        const [w, def, read = '', pos = '詞彙', gram = '', ex1 = '', ex2 = ''] = line.split('\t');
-                        if (!w || !def) return null;
-                        const dir = /[\u3040-\u30ff]/.test(w) ? 'ja2zh' : /^[A-Za-z]/.test(w) ? 'en2zh' : 'zh2en';
-                        return { dir, w: w.trim(), def: def.trim(), read, pos, gram, ex1, ex2 };
-                    }).filter(Boolean);
+                    const fname = (file.name || '').toLowerCase();
+                    const hintDir = fname.includes('zh2ja') ? 'zh2ja'
+                        : fname.includes('zh2en') ? 'zh2en'
+                        : fname.includes('ja2zh') ? 'ja2zh'
+                        : fname.includes('en2zh') ? 'en2zh' : null;
+                    entries = parseDictTsvText(text, hintDir);
                 }
                 if (entries.length) {
                     await dbPut('dicts', { entries });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eink-reader-offline-v54';
+const CACHE_NAME = 'eink-reader-offline-v55';
 
 const CORE_ASSETS = [
   './',
@@ -15,7 +15,9 @@ const OPTIONAL_ASSETS = [
   './libs/pdf.worker.min.js',
   './libs/tesseract.min.js',
   './dicts/en2zh.tsv',
-  './dicts/ja2zh.tsv'
+  './dicts/ja2zh.tsv',
+  './dicts/zh2en.tsv',
+  './dicts/zh2ja.tsv'
 ];
 
 self.addEventListener('install', (event) => {
