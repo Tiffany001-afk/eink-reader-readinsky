@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eink-reader-offline-v58';
+const CACHE_NAME = 'eink-reader-offline-v59';
 
 const CORE_ASSETS = [
   './',

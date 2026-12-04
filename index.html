@@ -791,6 +791,44 @@
             object-fit: contain;
         }
 
+        /* 閱讀底線（防眼花輔助線，不佔排版高度、不影響直橫排分頁） */
+        #txt-viewer.has-reading-line,
+        #pdf-reflow-view.has-reading-line .reflow-para {
+            text-decoration-line: underline;
+            text-decoration-style: var(--rl-style, solid);
+            text-decoration-thickness: var(--rl-thickness, 1.5px);
+            text-decoration-color: var(--rl-color, rgba(138, 101, 194, 0.45));
+            text-underline-offset: 0.24em;
+            text-underline-position: under;
+            text-decoration-skip-ink: none;
+        }
+        #txt-viewer.vertical-mode.has-reading-line,
+        #pdf-reflow-view.vertical-mode.has-reading-line .reflow-para {
+            text-underline-position: under left;
+            text-underline-offset: 0.22em;
+        }
+        .rl-preview-box {
+            background: var(--bg-surface);
+            border: 1px dashed var(--border-color);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 14px;
+            line-height: 1.9;
+            color: var(--text-main);
+            text-align: center;
+        }
+        .rl-color-dot {
+            width: 24px; height: 24px; border-radius: 50%;
+            border: 2px solid var(--bg-surface);
+            box-shadow: 0 0 0 1.5px var(--border-color);
+            cursor: pointer; flex-shrink: 0;
+            transition: transform 0.1s ease;
+        }
+        .rl-color-dot.active {
+            box-shadow: 0 0 0 2.5px var(--accent-strong);
+            transform: scale(1.1);
+        }
+
         /* 螢光畫線樣式 */
         .hl-pink { background-color: rgba(244, 114, 182, 0.36); border-radius: 3px; padding: 0 1px; }
         .hl-yellow { background-color: rgba(250, 204, 21, 0.42); border-radius: 3px; padding: 0 1px; }
@@ -1506,6 +1544,41 @@
                 </div>
 
                 <div class="setting-group">
+                    <div class="setting-title">
+                        <span>📏 閱讀底線（防眼花輔助線）</span>
+                        <button type="button" class="btn btn-soft" id="toggle-reading-line-btn" style="padding:4px 11px;font-size:12px;" onclick="toggleReadingLine()">已關閉</button>
+                    </div>
+                    <div id="reading-line-options-box" class="hidden" style="display:flex;flex-direction:column;gap:9px;">
+                        <div class="rl-preview-box">
+                            <span id="reading-line-preview">這是一段閱讀底線的即時預覽文字，讓長篇閱讀更清晰不眼花。</span>
+                        </div>
+                        <div class="setting-row"><span>底線樣式</span></div>
+                        <div class="chip-group" id="rl-style-group">
+                            <button type="button" class="chip" data-rls="solid" onclick="setReadingLineStyle('solid')">── 實體線</button>
+                            <button type="button" class="chip" data-rls="dashed" onclick="setReadingLineStyle('dashed')">- - 虛線</button>
+                            <button type="button" class="chip" data-rls="dotted" onclick="setReadingLineStyle('dotted')">··· 點點線</button>
+                            <button type="button" class="chip" data-rls="wavy" onclick="setReadingLineStyle('wavy')">〰 波浪線</button>
+                        </div>
+                        <div class="setting-row">
+                            <span>底線顏色</span>
+                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;" id="rl-color-group">
+                                <button type="button" class="rl-color-dot" data-rlc="#8A65C2" style="background:#8A65C2;" title="丁香紫" onclick="setReadingLineColor('#8A65C2')"></button>
+                                <button type="button" class="rl-color-dot" data-rlc="#7C7066" style="background:#7C7066;" title="暖灰褐" onclick="setReadingLineColor('#7C7066')"></button>
+                                <button type="button" class="rl-color-dot" data-rlc="#C07A8C" style="background:#C07A8C;" title="溫柔粉" onclick="setReadingLineColor('#C07A8C')"></button>
+                                <button type="button" class="rl-color-dot" data-rlc="#5C93AD" style="background:#5C93AD;" title="水藍色" onclick="setReadingLineColor('#5C93AD')"></button>
+                                <button type="button" class="rl-color-dot" data-rlc="#689F64" style="background:#689F64;" title="青蘋果綠" onclick="setReadingLineColor('#689F64')"></button>
+                                <button type="button" class="rl-color-dot" data-rlc="#2E293A" style="background:#2E293A;" title="墨黑色" onclick="setReadingLineColor('#2E293A')"></button>
+                                <input type="color" id="rl-color-picker" value="#8A65C2" title="自訂任意顏色" style="width:28px;height:26px;padding:0;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;background:transparent;" oninput="setReadingLineColor(this.value)">
+                            </div>
+                        </div>
+                        <div class="setting-row"><span>線條粗細：<strong id="lbl-rl-thickness">1.5px</strong></span></div>
+                        <input type="range" id="rng-rl-thickness" min="0.5" max="5" step="0.5" value="1.5" oninput="setReadingLineThickness(Number(this.value))">
+                        <div class="setting-row"><span>線條濃淡：<strong id="lbl-rl-opacity">45%</strong></span></div>
+                        <input type="range" id="rng-rl-opacity" min="0.1" max="1" step="0.05" value="0.45" oninput="setReadingLineOpacity(Number(this.value))">
+                    </div>
+                </div>
+
+                <div class="setting-group">
                     <div class="setting-title">✨ 翻頁動畫與簡繁轉換</div>
                     <div class="chip-group">
                         <button class="chip" data-fx="none" onclick="setPageFx('none')">沒有效果</button>
@@ -1721,7 +1794,12 @@
             voaiPitch: 0,
             pdfReflow: false,
             ocrLang: 'chi_tra',
-            pdfExtractImages: true
+            pdfExtractImages: true,
+            readingLineEnabled: false,
+            readingLineStyle: 'solid',
+            readingLineThickness: 1.5,
+            readingLineColor: '#8A65C2',
+            readingLineOpacity: 0.45
         };
 
         function safeStorageGet(key, fallback = null) {
@@ -1995,7 +2073,112 @@
             if (bgOpLbl) bgOpLbl.textContent = Math.round(bgOp * 100) + '%';
             document.getElementById('rng-petal-op').value = settings.petalOpacity;
             document.getElementById('lbl-petal-op').textContent = Math.round(settings.petalOpacity * 100) + '%';
+            syncReadingLineUI();
             openModal('reader-settings-modal');
+        }
+
+        function getReadingLineRgba() {
+            const hex = String(settings.readingLineColor || '#8A65C2').replace('#', '');
+            const full = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex;
+            const r = parseInt(full.slice(0, 2), 16) || 138;
+            const g = parseInt(full.slice(2, 4), 16) || 101;
+            const b = parseInt(full.slice(4, 6), 16) || 194;
+            const a = typeof settings.readingLineOpacity === 'number' ? settings.readingLineOpacity : 0.45;
+            return `rgba(${r}, ${g}, ${b}, ${a})`;
+        }
+
+        function syncReadingLineUI() {
+            const enabled = !!settings.readingLineEnabled;
+            const btn = document.getElementById('toggle-reading-line-btn');
+            const box = document.getElementById('reading-line-options-box');
+            if (btn) {
+                btn.textContent = enabled ? '✅ 已開啟' : '已關閉';
+                btn.classList.toggle('btn-primary', enabled);
+                btn.classList.toggle('btn-soft', !enabled);
+            }
+            if (box) box.classList.toggle('hidden', !enabled);
+
+            document.querySelectorAll('#rl-style-group .chip').forEach(c => {
+                c.classList.toggle('active', c.dataset.rls === (settings.readingLineStyle || 'solid'));
+            });
+            const curColor = String(settings.readingLineColor || '#8A65C2').toLowerCase();
+            document.querySelectorAll('#rl-color-group .rl-color-dot').forEach(dot => {
+                dot.classList.toggle('active', String(dot.dataset.rlc || '').toLowerCase() === curColor);
+            });
+            const picker = document.getElementById('rl-color-picker');
+            if (picker && /^#[0-9a-f]{6}$/i.test(curColor)) picker.value = curColor;
+
+            const thick = typeof settings.readingLineThickness === 'number' ? settings.readingLineThickness : 1.5;
+            const op = typeof settings.readingLineOpacity === 'number' ? settings.readingLineOpacity : 0.45;
+            const rngT = document.getElementById('rng-rl-thickness');
+            const lblT = document.getElementById('lbl-rl-thickness');
+            const rngO = document.getElementById('rng-rl-opacity');
+            const lblO = document.getElementById('lbl-rl-opacity');
+            if (rngT) rngT.value = thick;
+            if (lblT) lblT.textContent = thick + 'px';
+            if (rngO) rngO.value = op;
+            if (lblO) lblO.textContent = Math.round(op * 100) + '%';
+
+            const prev = document.getElementById('reading-line-preview');
+            if (prev) {
+                prev.style.textDecorationLine = enabled ? 'underline' : 'none';
+                prev.style.textDecorationStyle = settings.readingLineStyle || 'solid';
+                prev.style.textDecorationThickness = thick + 'px';
+                prev.style.textDecorationColor = getReadingLineRgba();
+                prev.style.textUnderlineOffset = '0.24em';
+                prev.style.textDecorationSkipInk = 'none';
+            }
+        }
+
+        function applyReadingLineStyles() {
+            const enabled = !!settings.readingLineEnabled;
+            const style = settings.readingLineStyle || 'solid';
+            const thick = (typeof settings.readingLineThickness === 'number' ? settings.readingLineThickness : 1.5) + 'px';
+            const rgba = getReadingLineRgba();
+
+            document.documentElement.style.setProperty('--rl-style', style);
+            document.documentElement.style.setProperty('--rl-thickness', thick);
+            document.documentElement.style.setProperty('--rl-color', rgba);
+
+            const txtV = document.getElementById('txt-viewer');
+            if (txtV) txtV.classList.toggle('has-reading-line', enabled);
+            const pdfR = document.getElementById('pdf-reflow-view');
+            if (pdfR) pdfR.classList.toggle('has-reading-line', enabled);
+
+            syncReadingLineUI();
+            if (currentBook && currentBook.format === 'epub' && epubRendition) {
+                applyEpubTheme();
+            }
+        }
+
+        function toggleReadingLine() {
+            settings.readingLineEnabled = !settings.readingLineEnabled;
+            saveSettings();
+            applyReadingLineStyles();
+        }
+
+        function setReadingLineStyle(style) {
+            settings.readingLineStyle = style;
+            saveSettings();
+            applyReadingLineStyles();
+        }
+
+        function setReadingLineColor(hex) {
+            settings.readingLineColor = hex;
+            saveSettings();
+            applyReadingLineStyles();
+        }
+
+        function setReadingLineThickness(val) {
+            settings.readingLineThickness = val;
+            saveSettings();
+            applyReadingLineStyles();
+        }
+
+        function setReadingLineOpacity(val) {
+            settings.readingLineOpacity = val;
+            saveSettings();
+            applyReadingLineStyles();
         }
 
         function setHelperStyle(style) {
@@ -2933,6 +3116,15 @@
                     'font-feature-settings': isVert ? '"vert" 1, "vrt2" 1 !important' : 'normal !important',
                     'font-variant-east-asian': isVert ? 'full-width !important' : 'normal !important',
                     'hanging-punctuation': 'none !important',
+                    'text-decoration-line': settings.readingLineEnabled ? 'underline !important' : 'none !important',
+                    ...(settings.readingLineEnabled ? {
+                        'text-decoration-style': `${settings.readingLineStyle || 'solid'} !important`,
+                        'text-decoration-thickness': `${typeof settings.readingLineThickness === 'number' ? settings.readingLineThickness : 1.5}px !important`,
+                        'text-decoration-color': `${getReadingLineRgba()} !important`,
+                        'text-underline-offset': isVert ? '0.22em !important' : '0.24em !important',
+                        'text-underline-position': isVert ? 'under left !important' : 'under !important',
+                        'text-decoration-skip-ink': 'none !important'
+                    } : {}),
                     'margin': '0 !important',
                     'box-sizing': 'border-box !important',
                     'height': `${box.height}px !important`,
@@ -5745,6 +5937,7 @@
             loadExternalGitHubDicts();
 
             applyVisualSettings();
+            applyReadingLineStyles();
             syncReaderSettingChips();
             initHelperDrag();
 
