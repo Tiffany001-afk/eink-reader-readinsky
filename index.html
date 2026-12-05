@@ -3673,13 +3673,55 @@
             }
         }
 
+        async function turnEpubPage(delta) {
+            if (!epubRendition || !epubBook) return;
+            const beforeLoc = epubRendition.currentLocation();
+            const beforeCfi = beforeLoc && beforeLoc.start ? beforeLoc.start.cfi : null;
+            const beforeIndex = beforeLoc && beforeLoc.start && typeof beforeLoc.start.index === 'number'
+                ? beforeLoc.start.index
+                : (epubRendition.location && epubRendition.location.start && typeof epubRendition.location.start.index === 'number'
+                    ? epubRendition.location.start.index : -1);
+            const displayed = beforeLoc && beforeLoc.start ? beforeLoc.start.displayed : null;
+
+            try {
+                if (delta > 0) await epubRendition.next();
+                else await epubRendition.prev();
+            } catch (e) {}
+
+            await new Promise(r => setTimeout(r, 80));
+
+            const afterLoc = epubRendition.currentLocation();
+            const afterCfi = afterLoc && afterLoc.start ? afterLoc.start.cfi : null;
+            const afterIndex = afterLoc && afterLoc.start && typeof afterLoc.start.index === 'number'
+                ? afterLoc.start.index : beforeIndex;
+
+            const stuckAtSameSpot = beforeCfi && afterCfi === beforeCfi;
+            const atChapterEdge = delta > 0
+                ? (displayed && displayed.total > 0 && displayed.page >= displayed.total && afterIndex === beforeIndex)
+                : (displayed && displayed.page <= 1 && afterIndex === beforeIndex);
+
+            if ((stuckAtSameSpot || atChapterEdge) && beforeIndex >= 0 && epubBook.spine) {
+                const curSec = epubBook.spine.get(beforeIndex);
+                const targetItem = curSec
+                    ? (delta > 0 ? curSec.next() : curSec.prev())
+                    : epubBook.spine.get(beforeIndex + delta);
+                if (targetItem && targetItem.href) {
+                    await epubRendition.display(targetItem.href);
+                } else if (delta > 0) {
+                    showToast('📖 已經是最後一頁了');
+                } else {
+                    showToast('📖 已經是第一頁了');
+                }
+            }
+        }
+
         async function nextPage() {
             if (!currentBook || isTurningPage) return;
             isTurningPage = true;
             try {
                 triggerStageFx();
                 if (currentBook.format === 'epub' && epubRendition) {
-                    await epubRendition.next();
+                    await turnEpubPage(1);
                 } else if (currentBook.format === 'pdf') {
                     if (pdfPageNum < pdfTotalPages) await renderPdfPage(pdfPageNum + 1);
                 } else if (currentBook.format === 'cbz' || currentBook.format === 'zip') {
@@ -3698,7 +3740,7 @@
             try {
                 triggerStageFx();
                 if (currentBook.format === 'epub' && epubRendition) {
-                    await epubRendition.prev();
+                    await turnEpubPage(-1);
                 } else if (currentBook.format === 'pdf') {
                     if (pdfPageNum > 1) await renderPdfPage(pdfPageNum - 1);
                 } else if (currentBook.format === 'cbz' || currentBook.format === 'zip') {
